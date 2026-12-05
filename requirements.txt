@@ -1,5 +1,7 @@
 fastapi
 uvicorn
 openai
+httpx
 ddgs
 python-dotenv
+pypdf

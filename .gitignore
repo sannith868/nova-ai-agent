@@ -1,9 +1,20 @@
+# Secrets: NEVER upload these
 .env
+
+# Generated at run time (PDF vectors, images, videos)
+media/
+data/
+
+# Python
 venv/
 .venv/
 __pycache__/
 *.pyc
+
+# Editors / OS
 .idea/
 .vscode/
 .DS_Store
+
+# Archives
 *.zip

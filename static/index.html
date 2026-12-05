@@ -106,6 +106,21 @@
   .send{border:0;cursor:pointer;width:44px;height:44px;border-radius:50%;color:#fff;font-size:18px;background:linear-gradient(135deg,var(--a),var(--b))}
   .send:disabled{opacity:.5;cursor:default}
   .mic.rec{background:#ef4444;border-color:#ef4444;animation:pulse 1s infinite}
+  /* PDF documents bar */
+  .docs{display:flex;gap:8px;flex-wrap:wrap;padding:0 2px 8px}
+  .docs:empty{display:none}
+  .doc{display:inline-flex;align-items:center;gap:8px;font-size:13px;border:1px solid var(--line);background:rgba(34,211,238,.1);padding:5px 8px 5px 12px;border-radius:999px;max-width:100%}
+  .doc span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:230px}
+  .doc button{border:0;background:rgba(255,255,255,.12);color:var(--text);width:20px;height:20px;border-radius:50%;cursor:pointer;font-size:11px}
+  .doc button:hover{background:#ef4444}
+  /* video card */
+  .vidcard{margin-top:10px;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:#000;max-width:520px}
+  .vidcard video{display:block;width:100%}
+  .vidcard .bar{display:flex;justify-content:space-between;align-items:center;padding:6px 10px;font-size:12px;background:rgba(255,255,255,.06)}
+  .vidcard .bar a{color:var(--b);text-decoration:none}
+  /* PDF source chips */
+  .srcs span.docsrc{font-size:12px;border:1px solid rgba(34,211,238,.4);background:rgba(34,211,238,.1);padding:4px 10px;border-radius:999px;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:help}
+  body.dragging #app{outline:3px dashed var(--b);outline-offset:-8px}
   @media(max-width:520px){header small{display:none}}
 </style>
 </head>
@@ -124,7 +139,7 @@
 <div id="app">
   <header>
     <div class="mini" id="miniRobot"></div>
-    <div><h2>Nova</h2><small><span class="dot"></span> online · web search · image studio</small></div>
+    <div><h2>Nova</h2><small><span class="dot"></span> online · web · PDF chat · images · video</small></div>
     <div class="tools">
       <button class="icon" id="voiceBtn" title="Toggle voice replies">🔊</button>
       <button class="icon" id="clearBtn" title="New chat">✨</button>
@@ -137,12 +152,16 @@
     <button class="chip">🌐 Latest AI news today</button>
     <button class="chip">🎨 Draw a robot astronaut on Mars</button>
     <button class="chip">📚 What is RAG in AI?</button>
+    <button class="chip">🎬 Make a short video of a rocket launching at sunrise</button>
     <button class="chip">🏏 Who won the last cricket match?</button>
   </div>
 
+  <div class="docs" id="docs"></div>
+  <input type="file" id="file" accept="application/pdf,.pdf" hidden>
   <form id="form">
+    <button type="button" class="icon" id="attach" title="Upload a PDF to chat with">📎</button>
     <button type="button" class="icon mic" id="mic" title="Speak">🎤</button>
-    <input id="input" placeholder="Ask Nova anything, or say 'draw a dragon'…" autocomplete="off">
+    <input id="input" placeholder="Ask Nova, upload a PDF 📎, or say 'draw a dragon'…" autocomplete="off">
     <button class="send" id="send" title="Send">➤</button>
   </form>
 </div>
@@ -219,7 +238,7 @@ $('#wake').onclick = () => {
   // fallback if the browser has no speech support
   if (!('speechSynthesis' in window)) setTimeout(() => $('#welcome').classList.add('hide'), 2500);
 };
-addBot("Hi there! 👋 I'm **Nova**. I can search the web for fresh answers and generate AI images. Try the suggestions below!");
+addBot("Hi there! 👋 I'm **Nova**. I can search the web for fresh answers, answer questions from your **PDFs** (click 📎), and create AI **images** and **videos**. Try the suggestions below!");
 
 /* ---------- rendering ---------- */
 function esc(s) { return s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
@@ -237,7 +256,7 @@ function addUser(text) {
   r.innerHTML = `<div class="msg">${esc(text)}</div>`;
   $('#chat').appendChild(r); scrollDown();
 }
-function addBot(text, images = [], sources = []) {
+function addBot(text, images = [], sources = [], videos = []) {
   const r = document.createElement('div'); r.className = 'row bot';
   let html = `<div class="av"><div style="width:30px;height:30px">${robotSVG('m' + Math.random().toString(36).slice(2, 6))}</div></div><div class="msg">${md(text)}`;
   if (images.length) {
@@ -247,18 +266,31 @@ function addBot(text, images = [], sources = []) {
         onerror="this.parentNode.classList.add('done');this.alt='Image failed to load. Try again.'">
         <a class="dl" href="${im.url}" target="_blank" rel="noopener">Open ↗</a></div>`).join('') + '</div>';
   }
+  if (videos.length) {
+    html += videos.map(v => `
+      <div class="vidcard"><video src="${v.url}" controls autoplay muted loop playsinline></video>
+        <div class="bar"><span>🎬 AI video</span><a href="${v.url}" download target="_blank" rel="noopener">Download ↓</a></div></div>`).join('');
+  }
   if (sources.length) {
-    html += '<div class="srcs">' + sources.map(s => `<a href="${s.url}" target="_blank" rel="noopener" title="${esc(s.title)}">🔗 ${esc(s.title || s.url)}</a>`).join('') + '</div>';
+    html += '<div class="srcs">' + sources.map(s => s.url
+      ? `<a href="${s.url}" target="_blank" rel="noopener" title="${esc(s.title)}">🔗 ${esc(s.title || s.url)}</a>`
+      : `<span class="docsrc" title="${esc(s.snippet || s.title)}">📄 ${esc(s.title)}</span>`).join('') + '</div>';
   }
   r.innerHTML = html + '</div>';
   $('#chat').appendChild(r); scrollDown();
 }
+let slowTimer = null;
 function showTyping() {
   const r = document.createElement('div'); r.className = 'row bot'; r.id = 'typing';
   r.innerHTML = '<div class="av">🤖</div><div class="msg typing"><span></span><span></span><span></span></div>';
   $('#chat').appendChild(r); scrollDown();
+  // videos and PDFs can take a while, so tell the user that Nova is still working
+  slowTimer = setTimeout(() => {
+    const m = $('#typing .msg');
+    if (m) { m.classList.remove('typing'); m.textContent = 'Nova is still working on it… videos and PDFs can take a minute ⏳'; }
+  }, 9000);
 }
-function hideTyping() { const t = $('#typing'); t && t.remove(); }
+function hideTyping() { clearTimeout(slowTimer); const t = $('#typing'); t && t.remove(); }
 
 /* ---------- chat ---------- */
 async function send(text) {
@@ -274,7 +306,7 @@ async function send(text) {
     hideTyping();
     if (!r.ok) { addBot('⚠️ ' + (d.detail || 'Server error')); }
     else {
-      addBot(d.answer, d.images, d.sources);
+      addBot(d.answer, d.images, d.sources, d.videos || []);
       if (voiceOn) {
         const plain = d.answer.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/https?:\/\/\S+/g, '').replace(/[*`#_]/g, '');
         speak(plain.slice(0, 320));
@@ -292,6 +324,47 @@ $('#voiceBtn').onclick = () => {
   if (!voiceOn) { speechSynthesis.cancel(); document.body.classList.remove('talking'); }
 };
 $('#clearBtn').onclick = () => location.reload();
+
+/* ---------- PDF documents (upload, list, remove) ---------- */
+function renderDocs(docs) {
+  const box = $('#docs'); box.innerHTML = '';
+  docs.forEach(d => {
+    const el = document.createElement('div'); el.className = 'doc';
+    const name = document.createElement('span'); name.textContent = '📄 ' + d.name + ' · ' + d.pages + ' p'; name.title = d.name;
+    const del = document.createElement('button'); del.textContent = '✕'; del.title = 'Remove this PDF';
+    del.onclick = async () => {
+      try { const r = await fetch('/api/docs/' + d.id, {method: 'DELETE'}); renderDocs((await r.json()).docs || []); } catch (e) {}
+    };
+    el.append(name, del); box.appendChild(el);
+  });
+}
+async function refreshDocs() {
+  try { const r = await fetch('/api/docs'); renderDocs((await r.json()).docs || []); } catch (e) {}
+}
+async function uploadPdf(file) {
+  if (!file) return;
+  if (!/\.pdf$/i.test(file.name)) { addBot('⚠️ Please choose a PDF file.'); return; }
+  $('#chips').style.display = 'none';
+  addUser('📎 ' + file.name); showTyping();
+  try {
+    const r = await fetch('/api/upload?filename=' + encodeURIComponent(file.name), {
+      method: 'POST', headers: {'Content-Type': 'application/pdf'}, body: file
+    });
+    const d = await r.json(); hideTyping();
+    if (!r.ok) addBot('⚠️ ' + (d.detail || 'Upload failed'));
+    else {
+      addBot(`Got it! I read **${d.doc.name}** (${d.doc.pages} pages, ${d.doc.chunks} passages). Ask me anything about it.`);
+      renderDocs(d.docs || []);
+    }
+  } catch (e) { hideTyping(); addBot('⚠️ Upload failed. Is the server running?'); }
+}
+$('#attach').onclick = () => $('#file').click();
+$('#file').onchange = e => { uploadPdf(e.target.files[0]); e.target.value = ''; };
+// drag and drop a PDF anywhere on the page
+['dragenter', 'dragover'].forEach(t => document.addEventListener(t, e => { e.preventDefault(); document.body.classList.add('dragging'); }));
+['dragleave', 'drop'].forEach(t => document.addEventListener(t, e => { e.preventDefault(); document.body.classList.remove('dragging'); }));
+document.addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) uploadPdf(f); });
+refreshDocs();
 
 /* ---------- mic (speech to text) ---------- */
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
