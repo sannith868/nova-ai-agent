@@ -5,3 +5,7 @@ httpx
 ddgs
 python-dotenv
 pypdf
+rank-bm25
+Pillow
+edge-tts
+opencv-python

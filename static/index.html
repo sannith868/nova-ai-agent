@@ -1,380 +1,3353 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Nova</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NOVA AI | Intelligence Workspace</title>
+
 <style>
-  :root{
-    --bg1:#0b0f2a; --bg2:#1a1145; --card:rgba(255,255,255,.06); --line:rgba(255,255,255,.12);
-    --text:#eef0ff; --muted:#9aa0c8; --a:#7c5cff; --b:#22d3ee; --c:#ff6bd6;
-  }
-  *{box-sizing:border-box;margin:0}
-  body{
-    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--text);
-    min-height:100vh;height:100vh;overflow:hidden;
-    background:radial-gradient(1200px 600px at 10% -10%,#2b1b6b 0%,transparent 60%),
-               radial-gradient(900px 500px at 100% 110%,#0b4a6b 0%,transparent 55%),
-               linear-gradient(160deg,var(--bg1),var(--bg2));
-  }
-  /* floating stars */
-  .stars{position:fixed;inset:0;pointer-events:none;z-index:0}
-  .stars i{position:absolute;width:3px;height:3px;border-radius:50%;background:#fff;opacity:.5;animation:tw 4s infinite ease-in-out}
-  @keyframes tw{50%{opacity:.05;transform:scale(.6)}}
 
-  /* ---------- robot ---------- */
-  .robot{width:100%;height:100%;overflow:visible}
-  .robot .float{animation:float 3s ease-in-out infinite;transform-origin:center}
-  @keyframes float{50%{transform:translateY(-6px)}}
-  .eye{animation:blink 4.5s infinite;transform-box:fill-box;transform-origin:center}
-  @keyframes blink{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.1)}}
-  .arm{transform-box:fill-box;transform-origin:10% 90%}
-  .wave .arm{animation:wave .5s ease-in-out infinite alternate}
-  @keyframes wave{from{transform:rotate(-15deg)}to{transform:rotate(35deg)}}
-  .mouth{transform-box:fill-box;transform-origin:center}
-  body.talking .mouth{animation:talk .22s ease-in-out infinite alternate}
-  @keyframes talk{from{transform:scaleY(.3)}to{transform:scaleY(1.6)}}
-  .antenna-dot{animation:pulse 1.6s infinite}
-  @keyframes pulse{50%{opacity:.3}}
+:root {
+    --bg: #080d0b;
+    --panel: #111d16;
+    --sidebar: #0c1510;
+    --border: #263e30;
+    --green: #34d399;
+    --light: #a7f3d0;
+    --text: #edf7f1;
+    --muted: #8da99a;
+}
 
-  /* ---------- welcome overlay ---------- */
-  #welcome{
-    position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;
-    background:radial-gradient(800px 500px at 50% 40%,rgba(124,92,255,.25),transparent 70%),rgba(8,10,30,.92);
-    backdrop-filter:blur(8px);transition:opacity .6s,visibility .6s;text-align:center;padding:20px;
-  }
-  #welcome.hide{opacity:0;visibility:hidden}
-  #welcome .big{width:min(260px,55vw);height:min(260px,55vw)}
-  #welcome h1{font-size:clamp(28px,6vw,44px);background:linear-gradient(90deg,var(--b),var(--a),var(--c));-webkit-background-clip:text;background-clip:text;color:transparent}
-  #welcome p{color:var(--muted);max-width:420px}
-  #bubble{
-    background:var(--card);border:1px solid var(--line);padding:10px 18px;border-radius:18px;min-height:42px;
-    opacity:0;transform:translateY(6px);transition:.4s;font-size:17px
-  }
-  #bubble.show{opacity:1;transform:none}
-  .btn{
-    border:0;cursor:pointer;color:#fff;font-weight:600;font-size:16px;padding:14px 28px;border-radius:999px;
-    background:linear-gradient(90deg,var(--a),var(--b));box-shadow:0 10px 30px rgba(124,92,255,.45);transition:transform .15s;
-  }
-  .btn:hover{transform:translateY(-2px) scale(1.03)}
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
 
-  /* ---------- app layout ---------- */
-  #app{position:relative;z-index:1;height:100vh;display:flex;flex-direction:column;max-width:900px;margin:0 auto;padding:12px 14px}
-  header{display:flex;align-items:center;gap:12px;padding:10px 14px;border:1px solid var(--line);background:var(--card);backdrop-filter:blur(14px);border-radius:20px}
-  header .mini{width:48px;height:48px;flex:none}
-  header h2{font-size:18px}
-  header small{color:var(--muted);display:flex;align-items:center;gap:6px}
-  .dot{width:8px;height:8px;border-radius:50%;background:#34d399;box-shadow:0 0 8px #34d399}
-  header .tools{margin-left:auto;display:flex;gap:8px}
-  .icon{border:1px solid var(--line);background:var(--card);color:var(--text);width:40px;height:40px;border-radius:12px;cursor:pointer;font-size:17px;transition:.15s}
-  .icon:hover{background:rgba(255,255,255,.14)}
-  .icon.off{opacity:.45}
+body {
+    font-family: "Segoe UI", Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+}
 
-  #chat{flex:1;overflow-y:auto;padding:18px 4px;display:flex;flex-direction:column;gap:14px;scroll-behavior:smooth}
-  #chat::-webkit-scrollbar{width:8px}#chat::-webkit-scrollbar-thumb{background:rgba(255,255,255,.15);border-radius:8px}
-  .row{display:flex;gap:10px;animation:in .3s ease both;max-width:100%}
-  @keyframes in{from{opacity:0;transform:translateY(8px)}}
-  .row.user{justify-content:flex-end}
-  .av{width:34px;height:34px;flex:none;border-radius:50%;background:var(--card);border:1px solid var(--line);display:grid;place-items:center;overflow:hidden}
-  .msg{padding:12px 16px;border-radius:18px;line-height:1.55;max-width:min(680px,86%);word-wrap:break-word}
-  .row.bot .msg{background:var(--card);border:1px solid var(--line);border-top-left-radius:6px}
-  .row.user .msg{background:linear-gradient(135deg,var(--a),#4f46e5);border-top-right-radius:6px;box-shadow:0 8px 24px rgba(79,70,229,.35)}
-  .msg a{color:var(--b)}
-  .msg code{background:rgba(0,0,0,.35);padding:1px 6px;border-radius:6px}
-  .imgs{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:10px}
-  .imgcard{position:relative;border-radius:14px;overflow:hidden;border:1px solid var(--line);aspect-ratio:1;background:linear-gradient(110deg,#1b1f4a 30%,#2c3170 50%,#1b1f4a 70%);background-size:200% 100%;animation:sh 1.4s infinite}
-  .imgcard.done{animation:none}
-  @keyframes sh{to{background-position:-200% 0}}
-  .imgcard img{width:100%;height:100%;object-fit:cover;display:block;opacity:0;transition:opacity .5s}
-  .imgcard.done img{opacity:1}
-  .imgcard a.dl{position:absolute;right:8px;bottom:8px;background:rgba(0,0,0,.6);color:#fff;text-decoration:none;padding:5px 10px;border-radius:10px;font-size:12px}
-  .imgcard .cap{position:absolute;inset:auto 0 0 0;padding:6px 10px;font-size:11px;color:#cfd3ff;display:none}
-  .srcs{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
-  .srcs a{font-size:12px;text-decoration:none;color:var(--text);border:1px solid var(--line);background:rgba(255,255,255,.05);padding:4px 10px;border-radius:999px;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .srcs a:hover{background:rgba(124,92,255,.3)}
-  .typing span{display:inline-block;width:8px;height:8px;margin:0 2px;border-radius:50%;background:var(--b);animation:bounce 1s infinite}
-  .typing span:nth-child(2){animation-delay:.15s}.typing span:nth-child(3){animation-delay:.3s}
-  @keyframes bounce{0%,60%,100%{transform:translateY(0)}30%{transform:translateY(-7px)}}
+button, input {
+    font: inherit;
+}
 
-  .chips{display:flex;gap:8px;flex-wrap:wrap;padding:4px 2px 10px}
-  .chip{cursor:pointer;border:1px solid var(--line);background:var(--card);color:var(--text);padding:8px 14px;border-radius:999px;font-size:13.5px;transition:.15s}
-  .chip:hover{background:rgba(124,92,255,.3);transform:translateY(-1px)}
+button {
+    cursor: pointer;
+    transition: 0.2s;
+}
 
-  form{display:flex;gap:8px;align-items:center;padding:8px;border:1px solid var(--line);background:var(--card);backdrop-filter:blur(14px);border-radius:22px}
-  form input{flex:1;background:transparent;border:0;outline:0;color:var(--text);font-size:16px;padding:10px 12px}
-  form input::placeholder{color:var(--muted)}
-  .send{border:0;cursor:pointer;width:44px;height:44px;border-radius:50%;color:#fff;font-size:18px;background:linear-gradient(135deg,var(--a),var(--b))}
-  .send:disabled{opacity:.5;cursor:default}
-  .mic.rec{background:#ef4444;border-color:#ef4444;animation:pulse 1s infinite}
-  /* PDF documents bar */
-  .docs{display:flex;gap:8px;flex-wrap:wrap;padding:0 2px 8px}
-  .docs:empty{display:none}
-  .doc{display:inline-flex;align-items:center;gap:8px;font-size:13px;border:1px solid var(--line);background:rgba(34,211,238,.1);padding:5px 8px 5px 12px;border-radius:999px;max-width:100%}
-  .doc span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:230px}
-  .doc button{border:0;background:rgba(255,255,255,.12);color:var(--text);width:20px;height:20px;border-radius:50%;cursor:pointer;font-size:11px}
-  .doc button:hover{background:#ef4444}
-  /* video card */
-  .vidcard{margin-top:10px;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:#000;max-width:520px}
-  .vidcard video{display:block;width:100%}
-  .vidcard .bar{display:flex;justify-content:space-between;align-items:center;padding:6px 10px;font-size:12px;background:rgba(255,255,255,.06)}
-  .vidcard .bar a{color:var(--b);text-decoration:none}
-  /* PDF source chips */
-  .srcs span.docsrc{font-size:12px;border:1px solid rgba(34,211,238,.4);background:rgba(34,211,238,.1);padding:4px 10px;border-radius:999px;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:help}
-  body.dragging #app{outline:3px dashed var(--b);outline-offset:-8px}
-  @media(max-width:520px){header small{display:none}}
+button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+.workspace {
+    display: flex;
+    height: 100%;
+}
+
+/* SIDEBAR */
+
+.sidebar {
+    width: 245px;
+    background: var(--sidebar);
+    border-right: 1px solid var(--border);
+    padding: 25px 16px;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    overflow-y: auto;
+}
+
+.brand {
+    color: var(--green);
+    font-size: 32px;
+    font-weight: 800;
+    letter-spacing: 5px;
+}
+
+.brand-subtitle {
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 2px;
+    margin: 8px 0 30px;
+}
+
+.new-chat {
+    background: #153b28;
+    border: 1px solid #286b49;
+    color: var(--light);
+    border-radius: 10px;
+    padding: 13px;
+    margin-bottom: 25px;
+}
+
+.nav-title {
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 2px;
+    margin: 15px 10px;
+}
+
+.nav-btn {
+    background: transparent;
+    border: 1px solid transparent;
+    color: var(--muted);
+    text-align: left;
+    padding: 13px;
+    border-radius: 10px;
+    margin-bottom: 6px;
+}
+
+.nav-btn:hover,
+.nav-btn.active {
+    background: #15291d;
+    border-color: var(--border);
+    color: var(--light);
+}
+
+.system-card {
+    margin-top: auto;
+    padding: 15px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    font-size: 12px;
+    line-height: 1.9;
+    overflow-wrap: anywhere;
+}
+
+.system-card strong {
+    color: var(--green);
+}
+
+.version {
+    text-align: center;
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 15px;
+}
+
+/* MAIN APPLICATION */
+
+#app {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    background:
+        radial-gradient(
+            ellipse at top right,
+            #102c1d,
+            transparent 50%
+        ),
+        var(--bg);
+}
+
+header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 14px 22px;
+    background: var(--sidebar);
+    border-bottom: 1px solid var(--border);
+}
+
+.header-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+header h1 {
+    font-size: 26px;
+    color: var(--green);
+    letter-spacing: 3px;
+}
+
+header small {
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.header-tools {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.icon {
+    width: 42px;
+    height: 42px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: var(--light);
+    flex-shrink: 0;
+}
+
+.icon:hover {
+    background: #20452f;
+    border-color: var(--green);
+}
+
+.direct-talk-btn {
+    background: #153b28;
+    border: 1px solid var(--green);
+    border-radius: 10px;
+    color: var(--light);
+    padding: 11px 14px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.direct-talk-btn:hover {
+    box-shadow: 0 0 20px #34d39940;
+}
+
+/* ROBOT */
+
+.header-robot {
+    width: 58px;
+    height: 58px;
+    flex-shrink: 0;
+}
+
+.robot {
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+}
+
+.robot-float {
+    animation: floating 3s ease-in-out infinite;
+}
+
+@keyframes floating {
+    50% {
+        transform: translateY(-5px);
+    }
+}
+
+.robot-arm {
+    transform-box: view-box;
+    transform-origin: 140px 140px;
+}
+
+.wave .robot-arm {
+    animation: waveHand 0.45s ease-in-out 6 alternate;
+}
+
+@keyframes waveHand {
+    from {
+        transform: rotate(-15deg);
+    }
+
+    to {
+        transform: rotate(-65deg);
+    }
+}
+
+.robot-eye {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: blink 4s infinite;
+}
+
+@keyframes blink {
+    0%, 94%, 100% {
+        transform: scaleY(1);
+    }
+
+    97% {
+        transform: scaleY(0.1);
+    }
+}
+
+/* CHAT */
+
+#chat {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 25px max(20px, calc((100% - 900px) / 2));
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.welcome {
+    text-align: center;
+    margin: auto 0;
+    padding: 20px;
+}
+
+.welcome-robot {
+    width: 95px;
+    height: 105px;
+    margin: 0 auto 15px;
+    filter: drop-shadow(0 0 20px #34d39935);
+}
+
+.welcome h2 {
+    font-size: clamp(25px, 4vw, 38px);
+    margin-bottom: 12px;
+}
+
+.welcome h2 span {
+    color: var(--green);
+}
+
+.welcome p {
+    font-size: 14px;
+    line-height: 1.8;
+    color: var(--muted);
+}
+
+.welcome-label {
+    display: inline-block;
+    color: var(--green);
+    border: 1px solid #28553a;
+    background: #10291b;
+    padding: 7px 15px;
+    border-radius: 30px;
+    font-size: 11px;
+    letter-spacing: 2px;
+    margin-bottom: 15px;
+}
+
+/* SUGGESTIONS */
+
+#chips {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    width: 100%;
+    max-width: 720px;
+    padding: 0 20px 20px;
+    margin: 0 auto;
+}
+
+.chip {
+    text-align: left;
+    padding: 15px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    color: var(--text);
+}
+
+.chip:hover {
+    background: #173524;
+    border-color: var(--green);
+}
+
+.chip strong {
+    display: block;
+    color: var(--light);
+    margin-bottom: 6px;
+    font-size: 14px;
+}
+
+.chip span {
+    font-size: 12px;
+    color: var(--muted);
+}
+
+/* MESSAGES */
+
+.row {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    animation: appear 0.3s ease;
+}
+
+@keyframes appear {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.row.user {
+    justify-content: flex-end;
+}
+
+.avatar {
+    width: 38px;
+    height: 38px;
+    background: #152c1e;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 3px;
+    flex-shrink: 0;
+}
+
+.msg {
+    min-width: 0;
+    max-width: 85%;
+    padding: 15px 18px;
+    border-radius: 15px;
+    line-height: 1.8;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+}
+
+.row.bot .msg {
+    background: var(--panel);
+    border: 1px solid var(--border);
+}
+
+.row.user .msg {
+    background: #164e35;
+    border: 1px solid #286b49;
+}
+
+.msg strong {
+    color: var(--light);
+}
+
+.msg a {
+    color: var(--green);
+}
+
+.msg pre {
+    padding: 14px;
+    margin: 10px 0;
+    background: #07110b;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow-x: auto;
+}
+
+.msg code {
+    color: var(--light);
+    background: #07110b;
+    border-radius: 4px;
+    padding: 2px 4px;
+}
+
+.message-title {
+    color: var(--green);
+    font-size: 11px;
+    letter-spacing: 1px;
+    font-weight: 700;
+    margin-bottom: 8px;
+}
+
+.message-meta {
+    color: var(--muted);
+    font-size: 10px;
+    margin-top: 10px;
+}
+
+.copy-btn {
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 5px 10px;
+    font-size: 11px;
+    margin-top: 10px;
+}
+
+.copy-btn:hover {
+    color: var(--green);
+}
+
+/* LOADING */
+
+.typing span {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--green);
+    margin: 0 3px;
+    animation: bounce 1s infinite;
+}
+
+.typing span:nth-child(2) {
+    animation-delay: 0.15s;
+}
+
+.typing span:nth-child(3) {
+    animation-delay: 0.3s;
+}
+
+@keyframes bounce {
+    0%, 60%, 100% {
+        transform: translateY(0);
+    }
+
+    30% {
+        transform: translateY(-6px);
+    }
+}
+
+/* GENERATED MEDIA */
+
+.media-card {
+    margin-top: 12px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    max-width: 520px;
+}
+
+.media-card img,
+.media-card video {
+    width: 100%;
+    display: block;
+    max-height: 420px;
+    object-fit: contain;
+    background: #07110b;
+}
+
+.media-card a {
+    display: block;
+    padding: 8px;
+    text-align: center;
+    font-size: 12px;
+}
+
+.sources {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin-top: 12px;
+}
+
+.sources a,
+.sources span {
+    background: #10291b;
+    border: 1px solid #28553a;
+    color: var(--light);
+    border-radius: 20px;
+    padding: 5px 10px;
+    font-size: 11px;
+    text-decoration: none;
+}
+
+/* COMPOSER */
+
+.composer {
+    width: 100%;
+    max-width: 950px;
+    margin: 0 auto;
+    padding: 10px 20px 15px;
+}
+
+form {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px;
+    background: var(--panel);
+    border: 1px solid #345443;
+    border-radius: 16px;
+}
+
+form:focus-within {
+    border-color: var(--green);
+    box-shadow: 0 0 20px #34d39915;
+}
+
+form input {
+    flex: 1;
+    min-width: 0;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--text);
+    padding: 10px 5px;
+}
+
+form input::placeholder {
+    color: var(--muted);
+}
+
+.send {
+    width: 44px;
+    height: 44px;
+    background: linear-gradient(135deg, #059669, #34d399);
+    border: none;
+    border-radius: 12px;
+    color: #041b10;
+    font-size: 23px;
+    font-weight: 700;
+    flex-shrink: 0;
+}
+
+.footer {
+    text-align: center;
+    color: var(--muted);
+    font-size: 10px;
+    margin-top: 12px;
+}
+
+.recording {
+    background: #7f1d1d !important;
+    border-color: #ef4444 !important;
+}
+
+/* PDF DOCUMENTS */
+
+#docs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+#docs:empty {
+    display: none;
+}
+
+.doc {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 12px;
+    border-radius: 20px;
+    background: #153523;
+    border: 1px solid #286b49;
+    color: var(--light);
+    font-size: 12px;
+}
+
+.doc button {
+    background: transparent;
+    color: var(--light);
+    border: none;
+}
+
+/* IMAGE UPLOAD PREVIEW */
+
+#imagePreview {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: #14291c;
+    border: 1px solid #286b49;
+    border-radius: 12px;
+    padding: 10px;
+    margin-bottom: 10px;
+}
+
+#imagePreview img {
+    width: 75px;
+    height: 75px;
+    object-fit: cover;
+    border-radius: 8px;
+}
+
+.preview-info {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.preview-info strong {
+    color: var(--green);
+    font-size: 13px;
+}
+
+.preview-info small {
+    display: block;
+    color: var(--muted);
+    margin-top: 5px;
+}
+
+.chat-image {
+    display: block;
+    max-width: 100%;
+    max-height: 280px;
+    object-fit: contain;
+    border-radius: 10px;
+    margin-bottom: 10px;
+}
+
+body.dragging #app {
+    outline: 3px dashed var(--green);
+    outline-offset: -5px;
+}
+
+/* ========================================
+   NOVA LIVE - DIRECT TALK DASHBOARD
+======================================== */
+
+#novaLive {
+    position: fixed;
+    top: 90px;
+    right: 20px;
+    width: 320px;
+    max-width: calc(100vw - 30px);
+    background: #0c1510;
+    border: 1px solid var(--green);
+    border-radius: 18px;
+    padding: 15px;
+    z-index: 1000;
+    box-shadow: 0 10px 50px #000a;
+}
+
+.live-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+    color: var(--green);
+    font-weight: 700;
+    letter-spacing: 2px;
+}
+
+.live-close {
+    background: transparent;
+    color: var(--light);
+    border: none;
+    font-size: 23px;
+}
+
+.live-screen {
+    position: relative;
+    aspect-ratio: 4 / 3;
+    background: #07110b;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    overflow: hidden;
+}
+
+#liveCamera,
+#liveAvatar {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+#liveCamera {
+    transform: scaleX(-1);
+}
+
+.live-label {
+    position: absolute;
+    left: 10px;
+    bottom: 10px;
+    background: #07110bcc;
+    color: var(--green);
+    font-size: 10px;
+    border-radius: 20px;
+    padding: 5px 10px;
+}
+
+#liveStatus {
+    text-align: center;
+    color: var(--light);
+    font-size: 12px;
+    line-height: 1.6;
+    margin: 12px 0;
+}
+
+.live-controls {
+    display: flex;
+    justify-content: center;
+    gap: 7px;
+    flex-wrap: wrap;
+}
+
+.live-controls button {
+    background: #153b28;
+    border: 1px solid #286b49;
+    color: var(--light);
+    border-radius: 10px;
+    padding: 9px 12px;
+    font-size: 12px;
+}
+
+.live-controls button:hover {
+    border-color: var(--green);
+}
+
+.live-controls .end-call {
+    background: #7f1d1d;
+    border-color: #ef4444;
+    color: white;
+}
+
+.live-note {
+    font-size: 10px;
+    color: var(--muted);
+    text-align: center;
+    line-height: 1.6;
+    margin-top: 12px;
+}
+
+.live-wave {
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+}
+
+.live-wave span {
+    width: 4px;
+    height: 5px;
+    border-radius: 4px;
+    background: var(--green);
+}
+
+#novaLive.speaking .live-wave span {
+    animation: soundWave 0.5s infinite alternate;
+}
+
+.live-wave span:nth-child(2n) {
+    animation-delay: 0.2s !important;
+}
+
+.live-wave span:nth-child(3n) {
+    animation-delay: 0.4s !important;
+}
+
+@keyframes soundWave {
+    from {
+        height: 5px;
+    }
+
+    to {
+        height: 32px;
+    }
+}
+
+#novaLive.speaking .live-screen {
+    animation: avatarGlow 1s infinite alternate;
+}
+
+@keyframes avatarGlow {
+    from {
+        box-shadow: 0 0 5px #34d39930;
+    }
+
+    to {
+        box-shadow: 0 0 22px #34d39980;
+    }
+}
+
+/* RESPONSIVE */
+
+::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+
+::-webkit-scrollbar-thumb {
+    background: #294738;
+    border-radius: 10px;
+}
+
+@media (max-width: 850px) {
+    .sidebar {
+        display: none;
+    }
+
+    header {
+        padding: 12px;
+    }
+
+    #chat {
+        padding: 15px;
+    }
+}
+
+@media (max-width: 550px) {
+    header h1 {
+        font-size: 18px;
+    }
+
+    header small {
+        display: none;
+    }
+
+    .header-robot {
+        width: 38px;
+        height: 38px;
+    }
+
+    .direct-talk-btn {
+        padding: 8px;
+        font-size: 11px;
+    }
+
+    .icon {
+        width: 35px;
+        height: 35px;
+    }
+
+    #novaLive {
+        right: 10px;
+        top: 75px;
+        width: 270px;
+    }
+
+    .msg {
+        max-width: 90%;
+    }
+
+    .composer {
+        padding: 8px 10px;
+    }
+
+    #chips {
+        padding: 0 10px 10px;
+        gap: 8px;
+    }
+
+    .chip {
+        padding: 10px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation: none !important;
+        transition: none !important;
+    }
+}
+
 </style>
 </head>
+
 <body>
-<div class="stars" id="stars"></div>
 
-<!-- Welcome screen: the robot greets you by voice -->
-<div id="welcome">
-  <div class="big" id="bigRobot"></div>
-  <div id="bubble"></div>
-  <h1>Meet Nova</h1>
-  <p>Your AI robot friend. Ask me anything and I will search the web, or tell me to draw something.</p>
-  <button class="btn" id="wake">Tap to wake up Nova</button>
+<div class="workspace">
+
+    <!-- SIDEBAR -->
+
+    <aside class="sidebar">
+
+        <div class="brand">NOVA</div>
+
+        <div class="brand-subtitle">
+            INTELLIGENCE WORKSPACE
+        </div>
+
+        <button class="new-chat" id="newChat">
+            ＋ New Chat
+        </button>
+
+        <div class="nav-title">WORKSPACE</div>
+
+        <button class="nav-btn active" id="assistantNav">
+            ◈ AI Assistant
+        </button>
+
+        <button class="nav-btn" id="pdfNav">
+            📄 Knowledge Base
+        </button>
+
+        <button class="nav-btn" id="researchNav">
+            🌐 Web Research
+        </button>
+
+        <button class="nav-btn" id="imageNav">
+            🎨 Image Studio
+        </button>
+
+        <button class="nav-btn" id="videoNav">
+            🎬 Video Studio
+        </button>
+
+        <button class="nav-btn" id="visionNav">
+            👁 Image Understanding
+        </button>
+
+        <button class="nav-btn" id="liveNav">
+            🎥 NOVA Live
+        </button>
+
+        <div class="system-card">
+
+            <strong id="systemStatus">
+                Checking backend...
+            </strong>
+
+            <br>
+
+            Model:
+            <span id="modelName">Checking...</span>
+
+            <br>
+
+            Architecture: Agentic AI
+
+            <br>
+
+            Retrieval: Hybrid RAG
+
+        </div>
+
+        <div class="version">
+            NOVA AI • Version 2.0
+        </div>
+
+    </aside>
+
+    <!-- MAIN CHATBOT -->
+
+    <main id="app">
+
+        <header>
+
+            <div class="header-left">
+
+                <div class="header-robot wave"
+                     id="miniRobot">
+                </div>
+
+                <div>
+
+                    <h1>NOVA AI</h1>
+
+                    <small>
+                        Multimodal Agentic Intelligence
+                    </small>
+
+                </div>
+
+            </div>
+
+            <div class="header-tools">
+
+                <button id="directTalkBtn"
+                        class="direct-talk-btn">
+                    🎥 Direct Talk
+                </button>
+
+                <button class="icon"
+                        id="voiceBtn"
+                        title="Enable voice replies"
+                        aria-pressed="false">
+                    🔇
+                </button>
+
+                <button class="icon"
+                        id="clearBtn"
+                        title="New chat">
+                    ＋
+                </button>
+
+            </div>
+
+        </header>
+
+        <div id="chat" aria-live="polite">
+
+            <section class="welcome" id="welcome">
+
+                <div class="welcome-robot wave"
+                     id="welcomeRobot">
+                </div>
+
+                <div class="welcome-label">
+                    AGENTIC AI ASSISTANT
+                </div>
+
+                <h2>
+                    Hello, I'm <span>NOVA.</span>
+                </h2>
+
+                <p>
+                    Your intelligent assistant for research,
+                    knowledge and creativity.
+                    <br>
+                    What would you like to explore today?
+                </p>
+
+            </section>
+
+        </div>
+
+        <div id="chips">
+
+            <button class="chip"
+                    data-prompt="Search the web for recent developments in artificial intelligence.">
+
+                <strong>🌐 Web Research</strong>
+
+                <span>Explore information with sources</span>
+
+            </button>
+
+            <button class="chip" id="pdfChip">
+
+                <strong>📄 Chat with PDF</strong>
+
+                <span>Analyze documents using Hybrid RAG</span>
+
+            </button>
+
+            <button class="chip"
+                    data-prompt="Generate an image of a futuristic AI laboratory with emerald green lighting.">
+
+                <strong>🎨 Generate Image</strong>
+
+                <span>Create AI-powered visuals</span>
+
+            </button>
+
+            <button class="chip" id="liveChip">
+
+                <strong>🎥 NOVA Live</strong>
+
+                <span>Talk with your personalized avatar</span>
+
+            </button>
+
+        </div>
+
+        <div class="composer">
+
+            <div id="docs"></div>
+
+            <div id="imagePreview" hidden></div>
+
+            <input type="file"
+                   id="file"
+                   accept=".pdf,.jpg,.jpeg,.png,.webp"
+                   hidden>
+
+            <form id="form">
+
+                <button type="button"
+                        class="icon"
+                        id="attach"
+                        title="Upload PDF or image">
+                    📎
+                </button>
+
+                <button type="button"
+                        class="icon"
+                        id="mic"
+                        title="Speak your question">
+                    🎤
+                </button>
+
+                <input id="input"
+                       autocomplete="off"
+                       placeholder="Ask NOVA anything..."
+                       aria-label="Your message">
+
+                <button type="submit"
+                        class="send"
+                        id="send"
+                        title="Send message">
+                    ↑
+                </button>
+
+            </form>
+
+            <div class="footer">
+                NOVA AI • Hybrid RAG • Multimodal AI •
+                Agentic Intelligence
+            </div>
+
+        </div>
+
+    </main>
+
 </div>
 
-<div id="app">
-  <header>
-    <div class="mini" id="miniRobot"></div>
-    <div><h2>Nova</h2><small><span class="dot"></span> online · web · PDF chat · images · video</small></div>
-    <div class="tools">
-      <button class="icon" id="voiceBtn" title="Toggle voice replies">🔊</button>
-      <button class="icon" id="clearBtn" title="New chat">✨</button>
+<!-- ======================================
+     NOVA LIVE DASHBOARD
+======================================= -->
+
+<section id="novaLive" hidden>
+
+    <div class="live-header">
+
+        <span>● NOVA LIVE</span>
+
+        <button id="liveClose"
+                class="live-close"
+                aria-label="Close Direct Talk">
+            ×
+        </button>
+
     </div>
-  </header>
 
-  <div id="chat"></div>
+    <div class="live-screen">
 
-  <div class="chips" id="chips">
-    <button class="chip">🌐 Latest AI news today</button>
-    <button class="chip">🎨 Draw a robot astronaut on Mars</button>
-    <button class="chip">📚 What is RAG in AI?</button>
-    <button class="chip">🎬 Make a short video of a rocket launching at sunrise</button>
-    <button class="chip">🏏 Who won the last cricket match?</button>
-  </div>
+        <video id="liveCamera"
+               autoplay
+               muted
+               playsinline>
+        </video>
 
-  <div class="docs" id="docs"></div>
-  <input type="file" id="file" accept="application/pdf,.pdf" hidden>
-  <form id="form">
-    <button type="button" class="icon" id="attach" title="Upload a PDF to chat with">📎</button>
-    <button type="button" class="icon mic" id="mic" title="Speak">🎤</button>
-    <input id="input" placeholder="Ask Nova, upload a PDF 📎, or say 'draw a dragon'…" autocomplete="off">
-    <button class="send" id="send" title="Send">➤</button>
-  </form>
-</div>
+        <canvas id="liveAvatar"
+                width="480"
+                height="360"
+                hidden>
+        </canvas>
+
+        <span class="live-label" id="liveLabel">
+            CAMERA
+        </span>
+
+    </div>
+
+    <div class="live-wave" id="liveWave"></div>
+
+    <div id="liveStatus">
+        Camera disabled
+    </div>
+
+    <div class="live-controls">
+
+        <button id="captureAvatar" disabled>
+            📸 Create Avatar
+        </button>
+
+        <button id="liveMic" disabled>
+            🎤 Talk
+        </button>
+
+        <button id="retakeAvatar">
+            🔄 Camera
+        </button>
+
+        <select id="liveVoiceMode" aria-label="Voice mode" style="background:#153b28;color:#a7f3d0;border:1px solid #286b49;border-radius:8px;padding:8px">
+            <option value="personal">Personal voice</option>
+            <option value="fast">Fast browser voice</option>
+        </select>
+        <button id="playVoice" hidden>Play Voice</button>
+        <button id="stopVoice">Stop Voice</button>
+        <button id="endLive" class="end-call">
+            End
+        </button>
+
+    </div>
+
+    <div class="live-note">
+
+        Personalized AI Voice Assistant
+
+        <br>
+
+        Camera image processed locally
+
+    </div>
+
+</section>
 
 <script>
-const $ = s => document.querySelector(s);
-const sid = (crypto.randomUUID && crypto.randomUUID()) || String(Math.random()).slice(2);
-let voiceOn = true;
 
-/* ---------- stars ---------- */
-for (let i = 0; i < 40; i++) {
-  const s = document.createElement('i');
-  s.style.left = Math.random() * 100 + '%'; s.style.top = Math.random() * 100 + '%';
-  s.style.animationDelay = (Math.random() * 4) + 's';
-  $('#stars').appendChild(s);
+/* =========================================
+   APPLICATION STATE
+========================================= */
+
+const $ = selector =>
+    document.querySelector(selector);
+
+const sid = (
+    window.crypto && crypto.randomUUID
+)
+    ? crypto.randomUUID()
+    : Date.now().toString(36) +
+      Math.random().toString(36).slice(2);
+
+let busy = false;
+
+let voiceOn = false;
+
+let selectedImage = null;
+
+let previewURL = null;
+
+let typingTimer = null;
+
+let liveActive = false;
+
+let liveStream = null;
+
+let liveVersion = 0;
+
+let cameraVersion = 0;
+
+let liveSpeaking = false;
+
+let listening = false;
+
+let recognition = null;
+
+let speechVersion = 0;
+let player = null, audioContext = null, analyser = null, source = null;
+let frame = 0, controller = null, snapshot = null, mouth = null, opening = 0;
+
+
+
+/* =========================================
+   ANIMATED ROBOT
+========================================= */
+
+function robotSVG() {
+
+    return `
+    <svg class="robot"
+         viewBox="0 0 200 220"
+         xmlns="http://www.w3.org/2000/svg">
+
+        <g class="robot-float">
+
+            <line x1="100" y1="20"
+                  x2="100" y2="42"
+                  stroke="#a7f3d0"
+                  stroke-width="4"/>
+
+            <circle cx="100" cy="15"
+                    r="8" fill="#34d399"/>
+
+            <rect x="42" y="40"
+                  width="116" height="86"
+                  rx="30" fill="#b1d5c1"/>
+
+            <rect x="56" y="56"
+                  width="88" height="54"
+                  rx="22" fill="#071a10"/>
+
+            <ellipse class="robot-eye"
+                     cx="80" cy="80"
+                     rx="9" ry="11"
+                     fill="#34d399"/>
+
+            <ellipse class="robot-eye"
+                     cx="120" cy="80"
+                     rx="9" ry="11"
+                     fill="#34d399"/>
+
+            <path d="M88 96 Q100 110 112 96"
+                  stroke="#6ee7b7"
+                  stroke-width="4"
+                  stroke-linecap="round"
+                  fill="none"/>
+
+            <rect x="62" y="132"
+                  width="76" height="62"
+                  rx="22" fill="#059669"/>
+
+            <circle cx="100" cy="162"
+                    r="9" fill="#a7f3d0"/>
+
+            <rect x="38" y="140"
+                  width="24" height="13"
+                  rx="6" fill="#86b99f"/>
+
+            <g class="robot-arm">
+
+                <rect x="136" y="133"
+                      width="43" height="13"
+                      rx="6" fill="#86b99f"/>
+
+                <circle cx="178" cy="139"
+                        r="10" fill="#b1d5c1"/>
+
+            </g>
+
+            <rect x="72" y="194"
+                  width="20" height="14"
+                  rx="7" fill="#86b99f"/>
+
+            <rect x="108" y="194"
+                  width="20" height="14"
+                  rx="7" fill="#86b99f"/>
+
+        </g>
+
+    </svg>`;
 }
 
-/* ---------- robot SVG ---------- */
-function robotSVG(id) {
-  return `<svg class="robot" viewBox="0 0 200 220" xmlns="http://www.w3.org/2000/svg">
-  <defs>
-    <linearGradient id="hg${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e9ecff"/><stop offset="1" stop-color="#9aa6ff"/></linearGradient>
-    <linearGradient id="bg${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7c5cff"/><stop offset="1" stop-color="#22d3ee"/></linearGradient>
-  </defs>
-  <g class="float">
-    <line x1="100" y1="22" x2="100" y2="40" stroke="#c9ceff" stroke-width="4" stroke-linecap="round"/>
-    <circle class="antenna-dot" cx="100" cy="16" r="8" fill="#ff6bd6"/>
-    <rect x="42" y="40" width="116" height="86" rx="30" fill="url(#hg${id})"/>
-    <rect x="56" y="56" width="88" height="54" rx="22" fill="#12163d"/>
-    <ellipse class="eye" cx="80" cy="80" rx="9" ry="11" fill="#22d3ee"/>
-    <ellipse class="eye" cx="120" cy="80" rx="9" ry="11" fill="#22d3ee"/>
-    <rect class="mouth" x="88" y="97" width="24" height="7" rx="3.5" fill="#ff6bd6"/>
-    <circle cx="66" cy="98" r="5" fill="#ff6bd6" opacity=".35"/><circle cx="134" cy="98" r="5" fill="#ff6bd6" opacity=".35"/>
-    <rect x="34" y="68" width="10" height="26" rx="5" fill="#9aa6ff"/><rect x="156" y="68" width="10" height="26" rx="5" fill="#9aa6ff"/>
-    <rect x="62" y="132" width="76" height="62" rx="22" fill="url(#bg${id})"/>
-    <circle cx="100" cy="162" r="9" fill="#fff" opacity=".85"/>
-    <rect x="40" y="140" width="22" height="12" rx="6" fill="#9aa6ff"/>
-    <rect class="arm" x="138" y="116" width="40" height="13" rx="6.5" fill="#9aa6ff"/>
-    <rect x="72" y="194" width="20" height="14" rx="7" fill="#9aa6ff"/><rect x="108" y="194" width="20" height="14" rx="7" fill="#9aa6ff"/>
-  </g></svg>`;
-}
-$('#bigRobot').innerHTML = robotSVG('a');
-$('#miniRobot').innerHTML = robotSVG('b');
+$('#miniRobot').innerHTML = robotSVG();
 
-/* ---------- voice (text to speech) ---------- */
-let voices = [];
-function loadVoices() { voices = speechSynthesis.getVoices(); }
-if ('speechSynthesis' in window) { loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; }
+$('#welcomeRobot').innerHTML = robotSVG();
 
-function speak(text, onend) {
-  if (!('speechSynthesis' in window)) { onend && onend(); return; }
-  speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(text);
-  const v = voices.find(v => /en-IN/i.test(v.lang)) || voices.find(v => /en-(US|GB)/i.test(v.lang)) || voices[0];
-  if (v) u.voice = v;
-  u.pitch = 1.3; u.rate = 1.03;
-  u.onstart = () => document.body.classList.add('talking');
-  const done = () => { document.body.classList.remove('talking'); onend && onend(); };
-  u.onend = done; u.onerror = done;
-  speechSynthesis.speak(u);
+setTimeout(() => {
+
+    document.querySelectorAll('.wave').forEach(
+
+        element => element.classList.remove('wave')
+
+    );
+
+}, 3000);
+
+
+/* =========================================
+   SAFE TEXT RENDERING
+========================================= */
+
+function esc(value) {
+
+    return String(value ?? '').replace(
+
+        /[&<>"']/g,
+
+        char => ({
+
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            '"': '&quot;',
+            "'": '&#39;'
+
+        })[char]
+
+    );
 }
 
-/* ---------- welcome ---------- */
-$('#wake').onclick = () => {
-  const text = "Hi! Welcome! I'm Nova, your little robot assistant. Ask me anything, or tell me to draw something.";
-  $('#wake').style.display = 'none';
-  $('#welcome').classList.add('wave');
-  $('#bubble').textContent = "👋 Hi! Welcome! I'm Nova!";
-  $('#bubble').classList.add('show');
-  speak(text, () => setTimeout(() => {
-    $('#welcome').classList.add('hide'); $('#welcome').classList.remove('wave');
-    $('#input').focus();
-  }, 500));
-  // fallback if the browser has no speech support
-  if (!('speechSynthesis' in window)) setTimeout(() => $('#welcome').classList.add('hide'), 2500);
-};
-addBot("Hi there! 👋 I'm **Nova**. I can search the web for fresh answers, answer questions from your **PDFs** (click 📎), and create AI **images** and **videos**. Try the suggestions below!");
+function safeURL(value) {
 
-/* ---------- rendering ---------- */
-function esc(s) { return s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
-function md(s) {
-  s = esc(s);
-  s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
-  s = s.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/`([^`]+)`/g, '<code>$1</code>');
-  s = s.replace(/^\s*[-*] (.*)$/gm, '• $1');
-  return s.replace(/\n/g, '<br>');
-}
-function scrollDown() { const c = $('#chat'); c.scrollTop = c.scrollHeight; }
+    if (!value) return '';
 
-function addUser(text) {
-  const r = document.createElement('div'); r.className = 'row user';
-  r.innerHTML = `<div class="msg">${esc(text)}</div>`;
-  $('#chat').appendChild(r); scrollDown();
-}
-function addBot(text, images = [], sources = [], videos = []) {
-  const r = document.createElement('div'); r.className = 'row bot';
-  let html = `<div class="av"><div style="width:30px;height:30px">${robotSVG('m' + Math.random().toString(36).slice(2, 6))}</div></div><div class="msg">${md(text)}`;
-  if (images.length) {
-    html += '<div class="imgs">' + images.map(im => `
-      <div class="imgcard"><img src="${im.url}" alt="${esc(im.prompt)}"
-        onload="this.parentNode.classList.add('done')"
-        onerror="this.parentNode.classList.add('done');this.alt='Image failed to load. Try again.'">
-        <a class="dl" href="${im.url}" target="_blank" rel="noopener">Open ↗</a></div>`).join('') + '</div>';
-  }
-  if (videos.length) {
-    html += videos.map(v => `
-      <div class="vidcard"><video src="${v.url}" controls autoplay muted loop playsinline></video>
-        <div class="bar"><span>🎬 AI video</span><a href="${v.url}" download target="_blank" rel="noopener">Download ↓</a></div></div>`).join('');
-  }
-  if (sources.length) {
-    html += '<div class="srcs">' + sources.map(s => s.url
-      ? `<a href="${s.url}" target="_blank" rel="noopener" title="${esc(s.title)}">🔗 ${esc(s.title || s.url)}</a>`
-      : `<span class="docsrc" title="${esc(s.snippet || s.title)}">📄 ${esc(s.title)}</span>`).join('') + '</div>';
-  }
-  r.innerHTML = html + '</div>';
-  $('#chat').appendChild(r); scrollDown();
-}
-let slowTimer = null;
-function showTyping() {
-  const r = document.createElement('div'); r.className = 'row bot'; r.id = 'typing';
-  r.innerHTML = '<div class="av">🤖</div><div class="msg typing"><span></span><span></span><span></span></div>';
-  $('#chat').appendChild(r); scrollDown();
-  // videos and PDFs can take a while, so tell the user that Nova is still working
-  slowTimer = setTimeout(() => {
-    const m = $('#typing .msg');
-    if (m) { m.classList.remove('typing'); m.textContent = 'Nova is still working on it… videos and PDFs can take a minute ⏳'; }
-  }, 9000);
-}
-function hideTyping() { clearTimeout(slowTimer); const t = $('#typing'); t && t.remove(); }
+    try {
 
-/* ---------- chat ---------- */
-async function send(text) {
-  text = text.trim(); if (!text) return;
-  $('#chips').style.display = 'none';
-  addUser(text); $('#input').value = ''; $('#send').disabled = true; showTyping();
-  try {
-    const r = await fetch('/api/chat', {
-      method: 'POST', headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({session_id: sid, message: text})
-    });
-    const d = await r.json();
-    hideTyping();
-    if (!r.ok) { addBot('⚠️ ' + (d.detail || 'Server error')); }
-    else {
-      addBot(d.answer, d.images, d.sources, d.videos || []);
-      if (voiceOn) {
-        const plain = d.answer.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/https?:\/\/\S+/g, '').replace(/[*`#_]/g, '');
-        speak(plain.slice(0, 320));
-      }
+        const url = new URL(
+            value,
+            window.location.origin
+        );
+
+        if (
+            url.protocol === 'http:' ||
+            url.protocol === 'https:'
+        ) {
+
+            return url.href;
+        }
+
+    } catch (error) {}
+
+    return '';
+}
+
+function markdown(value) {
+
+    return String(value ?? '')
+
+        .split('```')
+
+        .map((part, index) => {
+
+            if (index % 2 === 1) {
+
+                const code = part.replace(
+                    /^[a-zA-Z0-9_+#.-]+\n/,
+                    ''
+                );
+
+                return '<pre><code>' +
+                       esc(code) +
+                       '</code></pre>';
+            }
+
+            return esc(part)
+
+                .replace(
+                    /\*\*([^*]+)\*\*/g,
+                    '<strong>$1</strong>'
+                )
+
+                .replace(
+                    /`([^`]+)`/g,
+                    '<code>$1</code>'
+                )
+
+                .replace(
+                    /^#{1,6}\s+(.+)$/gm,
+                    '<strong>$1</strong>'
+                )
+
+                .replace(
+                    /^\s*[-*] (.*)$/gm,
+                    '• $1'
+                )
+
+                .replace(/\n/g, '<br>');
+
+        }).join('');
+}
+
+
+/* =========================================
+   CHAT RENDERING
+========================================= */
+
+function scrollDown() {
+
+    const chat = $('#chat');
+
+    chat.scrollTop = chat.scrollHeight;
+}
+
+function hideWelcome() {
+
+    const welcome = $('#welcome');
+
+    if (welcome) welcome.remove();
+
+    $('#chips').hidden = true;
+}
+
+function addUser(text, imageFile = null) {
+
+    hideWelcome();
+
+    const row = document.createElement('div');
+
+    row.className = 'row user';
+
+    const msg = document.createElement('div');
+
+    msg.className = 'msg';
+
+    if (imageFile) {
+
+        const img = document.createElement('img');
+
+        const url = URL.createObjectURL(imageFile);
+
+        img.src = url;
+
+        img.alt = imageFile.name;
+
+        img.className = 'chat-image';
+
+        img.onload = img.onerror = () => {
+
+            URL.revokeObjectURL(url);
+        };
+
+        msg.appendChild(img);
     }
-  } catch (e) { hideTyping(); addBot('⚠️ Could not reach the server. Is it running?'); }
-  $('#send').disabled = false; $('#input').focus();
+
+    const content = document.createElement('div');
+
+    content.textContent = text;
+
+    msg.appendChild(content);
+
+    row.appendChild(msg);
+
+    $('#chat').appendChild(row);
+
+    scrollDown();
 }
-$('#form').onsubmit = e => { e.preventDefault(); send($('#input').value); };
-document.querySelectorAll('.chip').forEach(c => c.onclick = () => send(c.textContent.replace(/^\S+\s/, '')));
+
+function addBot(
+    text,
+    images = [],
+    sources = [],
+    videos = [],
+    elapsed = null
+) {
+
+    hideWelcome();
+
+    const row = document.createElement('div');
+
+    row.className = 'row bot';
+
+    const avatar = document.createElement('div');
+
+    avatar.className = 'avatar';
+
+    avatar.innerHTML = robotSVG();
+
+    const msg = document.createElement('div');
+
+    msg.className = 'msg';
+
+    msg.innerHTML =
+
+        '<div class="message-title">NOVA AI</div>' +
+
+        '<div>' + markdown(text) + '</div>';
+
+
+    // Generated images.
+
+    images.forEach(item => {
+
+        const url = safeURL(
+            typeof item === 'string'
+                ? item
+                : item.url
+        );
+
+        if (!url) return;
+
+        const card = document.createElement('div');
+
+        card.className = 'media-card';
+
+        const img = document.createElement('img');
+
+        img.src = url;
+
+        img.alt = 'AI generated image';
+
+        const link = document.createElement('a');
+
+        link.href = url;
+
+        link.target = '_blank';
+
+        link.rel = 'noopener noreferrer';
+
+        link.textContent = 'Open image ↗';
+
+        card.append(img, link);
+
+        msg.appendChild(card);
+    });
+
+
+    // Generated videos.
+
+    videos.forEach(item => {
+
+        const url = safeURL(
+            typeof item === 'string'
+                ? item
+                : item.url
+        );
+
+        if (!url) return;
+
+        const card = document.createElement('div');
+
+        card.className = 'media-card';
+
+        const video = document.createElement('video');
+
+        video.src = url;
+
+        video.controls = true;
+
+        video.playsInline = true;
+
+        video.preload = 'metadata';
+
+        const link = document.createElement('a');
+
+        link.href = url;
+
+        link.download = '';
+
+        link.target = '_blank';
+
+        link.rel = 'noopener noreferrer';
+
+        link.textContent = 'Open / Download video';
+
+        card.append(video, link);
+
+        msg.appendChild(card);
+    });
+
+
+    // Web and PDF citations.
+
+    if (sources.length) {
+
+        const container =
+            document.createElement('div');
+
+        container.className = 'sources';
+
+        sources.forEach(source => {
+
+            const url = safeURL(source.url);
+
+            const element = document.createElement(
+
+                url ? 'a' : 'span'
+
+            );
+
+            element.textContent =
+
+                (url ? '🔗 ' : '📄 ') +
+
+                (source.title || 'Source');
+
+            element.title =
+
+                source.snippet ||
+
+                source.title ||
+
+                '';
+
+            if (url) {
+
+                element.href = url;
+
+                element.target = '_blank';
+
+                element.rel = 'noopener noreferrer';
+            }
+
+            container.appendChild(element);
+        });
+
+        msg.appendChild(container);
+    }
+
+
+    // Response time.
+
+    if (elapsed !== null) {
+
+        const meta = document.createElement('div');
+
+        meta.className = 'message-meta';
+
+        meta.textContent =
+
+            'Response time: ' +
+
+            elapsed.toFixed(2) +
+
+            's';
+
+        msg.appendChild(meta);
+    }
+
+
+    // Copy response.
+
+    const copy = document.createElement('button');
+
+    copy.className = 'copy-btn';
+
+    copy.textContent = 'Copy response';
+
+    copy.onclick = async () => {
+
+        try {
+
+            await navigator.clipboard.writeText(
+
+                String(text)
+
+            );
+
+            copy.textContent = 'Copied ✓';
+
+        } catch (error) {
+
+            copy.textContent = 'Copy unavailable';
+        }
+    };
+
+    msg.appendChild(copy);
+
+    row.append(avatar, msg);
+
+    $('#chat').appendChild(row);
+
+    scrollDown();
+}
+
+
+/* =========================================
+   LOADING INDICATOR
+========================================= */
+
+function showTyping() {
+
+    hideTyping();
+
+    const row = document.createElement('div');
+
+    row.id = 'typing';
+
+    row.className = 'row bot';
+
+    row.innerHTML = `
+
+        <div class="avatar">
+            ${robotSVG()}
+        </div>
+
+        <div class="msg">
+
+            <div class="message-title">
+                NOVA AI
+            </div>
+
+            <div class="typing">
+                <span></span>
+                <span></span>
+                <span></span>
+            </div>
+
+        </div>
+    `;
+
+    $('#chat').appendChild(row);
+
+    scrollDown();
+
+    typingTimer = setTimeout(() => {
+
+        const indicator = $('#typing .typing');
+
+        if (indicator) {
+
+            indicator.textContent =
+                'NOVA is processing your request...';
+        }
+
+    }, 9000);
+}
+
+function hideTyping() {
+
+    clearTimeout(typingTimer);
+
+    const typing = $('#typing');
+
+    if (typing) typing.remove();
+}
+
+
+/* =========================================
+   BUSY STATE
+========================================= */
+
+function setBusy(value) {
+
+    busy = value;
+
+    $('#send').disabled = value;
+
+    $('#attach').disabled = value;
+
+    $('#mic').disabled = value || liveActive;
+
+    $('#newChat').disabled = value;
+
+    $('#clearBtn').disabled = value;
+
+    $('#liveMic').disabled =
+
+        value ||
+
+        liveSpeaking ||
+
+        !liveActive ||
+
+        !Recognition ||
+
+        $('#liveAvatar').hidden;
+
+    document.querySelectorAll('.chip').forEach(
+
+        button => button.disabled = value
+
+    );
+}
+
+
+/* =========================================
+   VOICE OUTPUT
+========================================= */
+
+function unlockAudio() {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC && !audioContext) audioContext = new AC();
+    if (audioContext) audioContext.resume().catch(console.error);
+}
+function drawMouth(amount = 0) {
+    if (!snapshot || liveAvatar.hidden) return;
+    const ctx = liveAvatar.getContext('2d');
+    ctx.putImageData(snapshot, 0, 0);
+    if (!mouth || amount < 0.03) return;
+    ctx.beginPath();
+    ctx.ellipse(mouth.x, mouth.y, mouth.width / 2, 2 + amount * 15, 0, 0, Math.PI * 2);
+    ctx.fillStyle = '#29151b'; ctx.fill();
+    ctx.strokeStyle = '#85464b'; ctx.lineWidth = 2; ctx.stroke();
+}
+function animateMouth() {
+    if (!player || player.paused || !analyser || !liveActive) return;
+    const samples = new Uint8Array(analyser.fftSize);
+    analyser.getByteTimeDomainData(samples);
+    const rms = Math.sqrt(samples.reduce((sum, v) => sum + ((v - 128) / 128) ** 2, 0) / samples.length);
+    opening = opening * 0.65 + Math.min(1, rms * 6) * 0.35;
+    drawMouth(opening);
+    frame = requestAnimationFrame(animateMouth);
+}
+function stopSpeech() {
+    speechVersion++;
+    if (controller) { controller.abort(); controller = null; }
+    if ('speechSynthesis' in window) speechSynthesis.cancel();
+    if (player) {
+        player.onended = player.onerror = player.onplaying = null;
+        player.pause(); player.removeAttribute('src'); player.load(); player = null;
+    }
+    if (source) { source.disconnect(); source = null; }
+    if (analyser) { analyser.disconnect(); analyser = null; }
+    cancelAnimationFrame(frame);
+    opening = 0; liveSpeaking = false;
+    $('#novaLive').classList.remove('speaking');
+    $('#playVoice').hidden = true;
+    drawMouth(0);
+}
+async function speak(text, useLive = false) {
+    if (useLive && !liveActive) return;
+    stopRecognition(); stopSpeech();
+    const clean = String(text || '').replace(/https?:\/\/\S+/g, '').replace(/[*#`_]/g, '').trim();
+    if (!clean) return;
+    if (!useLive) {
+        if ('speechSynthesis' in window) {
+            const utterance = new SpeechSynthesisUtterance(clean);
+            utterance.lang = 'en-IN'; utterance.rate = 1.1;
+            speechSynthesis.speak(utterance);
+        }
+        return;
+    }
+    const version = speechVersion;
+    const mode = $('#liveVoiceMode').value;
+    liveSpeaking = true; setBusy(busy);
+    const finish = message => {
+        if (version !== speechVersion) return;
+        stopSpeech(); setBusy(busy);
+        if (liveActive) setLiveStatus(message);
+    };
+    if (mode === 'fast' && 'speechSynthesis' in window) {
+        const utterance = new SpeechSynthesisUtterance(clean);
+        utterance.lang = 'en-IN'; utterance.rate = 1.1;
+        utterance.onstart = () => { if (version === speechVersion) { $('#novaLive').classList.add('speaking'); setLiveStatus('Speaking in browser voice...'); } };
+        utterance.onend = () => finish('Ready. Press Talk.');
+        utterance.onerror = () => finish('Browser voice unavailable.');
+        speechSynthesis.speak(utterance); return;
+    }
+    setLiveStatus('Generating personal voice...');
+    controller = new AbortController();
+    try {
+        // Keep the spoken excerpt within the local XTTS limit.
+        const excerpt = clean.length > 1450 ? clean.slice(0, 1400).replace(/\s+\S*$/, '') + '. Full answer is in the chat.' : clean;
+        const response = await fetch('/api/tts', {method:'POST', headers:{'Content-Type':'application/json'}, signal:controller.signal, body:JSON.stringify({text:excerpt})});
+        const data = await response.json();
+        if (!response.ok || !data.audio_url) throw new Error('Voice generation failed');
+        if (version !== speechVersion || !liveActive) return;
+        const url = new URL(data.audio_url, location.origin);
+        if (url.origin !== location.origin) throw new Error('Invalid audio URL');
+        player = new Audio(url.href);
+        if (audioContext) {
+            source = audioContext.createMediaElementSource(player);
+            analyser = audioContext.createAnalyser(); analyser.fftSize = 1024;
+            source.connect(analyser); analyser.connect(audioContext.destination);
+        }
+        player.onplaying = () => {
+            if (version !== speechVersion) return;
+            $('#playVoice').hidden = true;
+            $('#novaLive').classList.add('speaking');
+            setLiveStatus(data.voice_mode === 'local' ? 'Speaking in your personal voice...' : 'Speaking in fallback AI voice...');
+            cancelAnimationFrame(frame); animateMouth();
+        };
+        player.onended = () => finish('Ready. Press Talk.');
+        player.onerror = () => finish('Audio playback failed.');
+        try {
+            if (audioContext && audioContext.state !== 'running') throw new Error('Audio needs interaction');
+            await player.play();
+        } catch (error) {
+            if (version !== speechVersion) return;
+            $('#playVoice').hidden = false; setLiveStatus('Press Play Voice to hear the response.');
+        }
+    } catch (error) {
+        if (version === speechVersion) finish('Voice generation failed. Try again.');
+    }
+}
 
 $('#voiceBtn').onclick = () => {
-  voiceOn = !voiceOn; $('#voiceBtn').classList.toggle('off', !voiceOn);
-  $('#voiceBtn').textContent = voiceOn ? '🔊' : '🔇';
-  if (!voiceOn) { speechSynthesis.cancel(); document.body.classList.remove('talking'); }
-};
-$('#clearBtn').onclick = () => location.reload();
 
-/* ---------- PDF documents (upload, list, remove) ---------- */
-function renderDocs(docs) {
-  const box = $('#docs'); box.innerHTML = '';
-  docs.forEach(d => {
-    const el = document.createElement('div'); el.className = 'doc';
-    const name = document.createElement('span'); name.textContent = '📄 ' + d.name + ' · ' + d.pages + ' p'; name.title = d.name;
-    const del = document.createElement('button'); del.textContent = '✕'; del.title = 'Remove this PDF';
-    del.onclick = async () => {
-      try { const r = await fetch('/api/docs/' + d.id, {method: 'DELETE'}); renderDocs((await r.json()).docs || []); } catch (e) {}
-    };
-    el.append(name, del); box.appendChild(el);
-  });
-}
-async function refreshDocs() {
-  try { const r = await fetch('/api/docs'); renderDocs((await r.json()).docs || []); } catch (e) {}
-}
-async function uploadPdf(file) {
-  if (!file) return;
-  if (!/\.pdf$/i.test(file.name)) { addBot('⚠️ Please choose a PDF file.'); return; }
-  $('#chips').style.display = 'none';
-  addUser('📎 ' + file.name); showTyping();
-  try {
-    const r = await fetch('/api/upload?filename=' + encodeURIComponent(file.name), {
-      method: 'POST', headers: {'Content-Type': 'application/pdf'}, body: file
-    });
-    const d = await r.json(); hideTyping();
-    if (!r.ok) addBot('⚠️ ' + (d.detail || 'Upload failed'));
-    else {
-      addBot(`Got it! I read **${d.doc.name}** (${d.doc.pages} pages, ${d.doc.chunks} passages). Ask me anything about it.`);
-      renderDocs(d.docs || []);
+    if (liveActive) return;
+
+    if (!('speechSynthesis' in window)) {
+
+        addBot('Voice output is unavailable.');
+
+        return;
     }
-  } catch (e) { hideTyping(); addBot('⚠️ Upload failed. Is the server running?'); }
+
+    voiceOn = !voiceOn;
+
+    $('#voiceBtn').textContent =
+
+        voiceOn ? '🔊' : '🔇';
+
+    $('#voiceBtn').setAttribute(
+
+        'aria-pressed',
+
+        String(voiceOn)
+
+    );
+
+    if (!voiceOn) stopSpeech();
+};
+
+
+/* =========================================
+   MAIN CHAT AND VISION API
+========================================= */
+
+async function send(text, fromLive = false) {
+
+    if (busy) return;
+
+    text = String(text || '').trim();
+
+    const imageFile = fromLive ? null : selectedImage;
+
+    if (!text && !imageFile) return;
+
+    if (!text) {
+
+        text = 'Describe and analyze this image.';
+    }
+
+    stopSpeech();
+
+    stopRecognition();
+
+    const currentLiveVersion = liveVersion;
+
+    const shouldSpeakLive = liveActive;
+
+    addUser(text, imageFile);
+
+    $('#input').value = '';
+
+    setBusy(true);
+
+    showTyping();
+
+    if (liveActive) {
+
+        setLiveStatus('NOVA is processing...');
+    }
+
+    const start = performance.now();
+
+    try {
+
+        let response;
+
+        if (imageFile) {
+
+            response = await fetch(
+
+                '/api/vision?question=' +
+
+                encodeURIComponent(text),
+
+                {
+
+                    method: 'POST',
+
+                    headers: {
+
+                        'Content-Type':
+                            'application/octet-stream'
+
+                    },
+
+                    body: imageFile
+
+                }
+
+            );
+
+        } else {
+
+            response = await fetch('/api/chat', {
+
+                method: 'POST',
+
+                headers: {
+
+                    'Content-Type':
+                        'application/json'
+
+                },
+
+                body: JSON.stringify({
+
+                    session_id: sid,
+
+                    message: text
+
+                })
+
+            });
+        }
+
+        const data = await response.json();
+
+        hideTyping();
+
+        const elapsed =
+
+            (performance.now() - start) / 1000;
+
+        if (!response.ok) {
+
+            addBot(
+
+                '⚠️ ' +
+
+                (data.detail || 'Request failed.')
+
+            );
+
+            if (liveActive) {
+
+                setLiveStatus('Request failed. Try again.');
+            }
+
+            return;
+        }
+
+        const answer =
+
+            data.answer || 'No response generated.';
+
+        addBot(
+
+            answer,
+
+            data.images || [],
+
+            data.sources || [],
+
+            data.videos || [],
+
+            elapsed
+
+        );
+
+        if (
+
+            shouldSpeakLive &&
+
+            liveActive &&
+
+            currentLiveVersion === liveVersion
+
+        ) {
+
+            speak(answer, true);
+
+        } else if (!shouldSpeakLive && voiceOn) {
+
+            speak(answer);
+        }
+
+    } catch (error) {
+
+        hideTyping();
+
+        addBot(
+
+            '⚠️ Unable to connect to NOVA. ' +
+
+            'Check whether FastAPI is running.'
+
+        );
+
+        if (liveActive) {
+
+            setLiveStatus('Connection failed.');
+        }
+
+    } finally {
+
+        setBusy(false);
+
+        $('#input').focus();
+    }
 }
-$('#attach').onclick = () => $('#file').click();
-$('#file').onchange = e => { uploadPdf(e.target.files[0]); e.target.value = ''; };
-// drag and drop a PDF anywhere on the page
-['dragenter', 'dragover'].forEach(t => document.addEventListener(t, e => { e.preventDefault(); document.body.classList.add('dragging'); }));
-['dragleave', 'drop'].forEach(t => document.addEventListener(t, e => { e.preventDefault(); document.body.classList.remove('dragging'); }));
-document.addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) uploadPdf(f); });
+
+$('#form').onsubmit = event => {
+
+    event.preventDefault();
+
+    send($('#input').value);
+};
+
+document.querySelectorAll('[data-prompt]').forEach(
+
+    button => {
+
+        button.onclick = () => {
+
+            send(button.dataset.prompt);
+        };
+    }
+);
+
+
+/* =========================================
+   PDF KNOWLEDGE BASE
+========================================= */
+
+function renderDocs(docs) {
+
+    const container = $('#docs');
+
+    container.innerHTML = '';
+
+    docs.forEach(doc => {
+
+        const chip = document.createElement('div');
+
+        chip.className = 'doc';
+
+        const name = document.createElement('span');
+
+        name.textContent =
+
+            '📄 ' + doc.name +
+
+            ' · ' + doc.pages + ' pages';
+
+        const remove = document.createElement('button');
+
+        remove.textContent = '✕';
+
+        remove.title = 'Remove PDF';
+
+        remove.onclick = async () => {
+
+            if (busy) return;
+
+            setBusy(true);
+
+            try {
+
+                const response = await fetch(
+
+                    '/api/docs/' +
+
+                    encodeURIComponent(doc.id),
+
+                    { method: 'DELETE' }
+
+                );
+
+                const data = await response.json();
+
+                if (!response.ok) {
+
+                    throw new Error(
+
+                        data.detail || 'Delete failed.'
+
+                    );
+                }
+
+                renderDocs(data.docs || []);
+
+            } catch (error) {
+
+                addBot('⚠️ ' + error.message);
+
+            } finally {
+
+                setBusy(false);
+            }
+        };
+
+        chip.append(name, remove);
+
+        container.appendChild(chip);
+    });
+}
+
+async function refreshDocs() {
+
+    try {
+
+        const response = await fetch('/api/docs');
+
+        if (!response.ok) return;
+
+        const data = await response.json();
+
+        renderDocs(data.docs || []);
+
+    } catch (error) {
+
+        console.error('Unable to load documents.');
+    }
+}
+
+async function uploadPdf(file) {
+
+    if (!file || busy) return;
+
+    if (file.size > 15 * 1024 * 1024) {
+
+        addBot('Maximum PDF size is 15 MB.');
+
+        return;
+    }
+
+    clearImage();
+
+    addUser('📎 ' + file.name);
+
+    setBusy(true);
+
+    showTyping();
+
+    try {
+
+        const response = await fetch(
+
+            '/api/upload?filename=' +
+
+            encodeURIComponent(file.name),
+
+            {
+
+                method: 'POST',
+
+                headers: {
+
+                    'Content-Type':
+                        'application/pdf'
+
+                },
+
+                body: file
+
+            }
+
+        );
+
+        const data = await response.json();
+
+        hideTyping();
+
+        if (!response.ok) {
+
+            throw new Error(
+
+                data.detail || 'Upload failed.'
+
+            );
+        }
+
+        addBot(
+
+            'Document successfully processed!\n\n' +
+
+            '**File:** ' + data.doc.name + '\n' +
+
+            '**Pages:** ' + data.doc.pages + '\n' +
+
+            '**Knowledge chunks:** ' +
+
+            data.doc.chunks + '\n\n' +
+
+            'Ask me anything about this document.'
+
+        );
+
+        renderDocs(data.docs || []);
+
+    } catch (error) {
+
+        hideTyping();
+
+        addBot('⚠️ ' + error.message);
+
+    } finally {
+
+        setBusy(false);
+    }
+}
+
+
+/* =========================================
+   MULTIMODAL IMAGE UPLOAD
+========================================= */
+
+function clearImage() {
+
+    if (previewURL) {
+
+        URL.revokeObjectURL(previewURL);
+    }
+
+    previewURL = null;
+
+    selectedImage = null;
+
+    $('#imagePreview').innerHTML = '';
+
+    $('#imagePreview').hidden = true;
+
+    $('#input').placeholder =
+
+        'Ask NOVA anything...';
+}
+
+function selectImage(file) {
+
+    if (!file || busy) return;
+
+    if (file.size > 10 * 1024 * 1024) {
+
+        addBot('Maximum image size is 10 MB.');
+
+        return;
+    }
+
+    clearImage();
+
+    selectedImage = file;
+
+    previewURL = URL.createObjectURL(file);
+
+    const container = $('#imagePreview');
+
+    container.hidden = false;
+
+    const img = document.createElement('img');
+
+    img.src = previewURL;
+
+    img.alt = file.name;
+
+    const info = document.createElement('div');
+
+    info.className = 'preview-info';
+
+    const name = document.createElement('strong');
+
+    name.textContent = file.name;
+
+    const note = document.createElement('small');
+
+    note.textContent =
+
+        'Image attached. Ask a question about it.';
+
+    info.append(name, note);
+
+    const remove = document.createElement('button');
+
+    remove.className = 'icon';
+
+    remove.textContent = '✕';
+
+    remove.onclick = clearImage;
+
+    container.append(img, info, remove);
+
+    $('#input').placeholder =
+
+        'Ask anything about this image...';
+
+    $('#input').focus();
+}
+
+function handleAttachment(file) {
+
+    if (!file || busy) return;
+
+    if (/\.pdf$/i.test(file.name)) {
+
+        uploadPdf(file);
+
+    } else if (/\.(jpg|jpeg|png|webp)$/i.test(file.name)) {
+
+        selectImage(file);
+
+    } else {
+
+        addBot(
+
+            'Supported files: PDF, JPG, PNG and WEBP.'
+
+        );
+    }
+}
+
+function chooseFile(type = 'all') {
+
+    if (busy) return;
+
+    $('#file').accept =
+
+        type === 'pdf'
+
+            ? '.pdf'
+
+            : type === 'image'
+
+                ? '.jpg,.jpeg,.png,.webp'
+
+                : '.pdf,.jpg,.jpeg,.png,.webp';
+
+    $('#file').click();
+}
+
+$('#attach').onclick = () => chooseFile();
+
+$('#pdfNav').onclick = () => chooseFile('pdf');
+
+$('#pdfChip').onclick = () => chooseFile('pdf');
+
+$('#visionNav').onclick = () => chooseFile('image');
+
+$('#file').onchange = event => {
+
+    handleAttachment(event.target.files[0]);
+
+    event.target.value = '';
+};
+
+document.addEventListener('dragover', event => {
+
+    event.preventDefault();
+
+    document.body.classList.add('dragging');
+});
+
+document.addEventListener('dragleave', event => {
+
+    if (!event.relatedTarget) {
+
+        document.body.classList.remove('dragging');
+    }
+});
+
+document.addEventListener('drop', event => {
+
+    event.preventDefault();
+
+    document.body.classList.remove('dragging');
+
+    handleAttachment(event.dataTransfer.files[0]);
+});
+
+
+/* =========================================
+   SPEECH RECOGNITION
+========================================= */
+
+const Recognition =
+
+    window.SpeechRecognition ||
+
+    window.webkitSpeechRecognition;
+
+if (!Recognition) {
+
+    $('#mic').hidden = true;
+}
+
+function stopRecognition() {
+
+    const current = recognition;
+
+    recognition = null;
+
+    listening = false;
+
+    if (current) {
+
+        current.onresult = null;
+
+        current.onend = null;
+
+        current.onerror = null;
+
+        try {
+
+            current.abort();
+
+        } catch (error) {}
+    }
+
+    $('#mic').classList.remove('recording');
+
+    $('#liveMic').textContent = '🎤 Talk';
+}
+
+function startRecognition(forLive = false) {
+
+    if (!Recognition || busy || liveSpeaking) {
+
+        return;
+    }
+
+    if (listening && recognition) {
+
+        recognition.stop();
+
+        return;
+    }
+
+    stopRecognition();
+
+    stopSpeech();
+
+    const current = new Recognition();
+
+    recognition = current;
+
+    current.lang = 'en-IN';
+
+    current.interimResults = false;
+
+    current.continuous = false;
+
+    current.onstart = () => {
+
+        if (recognition !== current) return;
+
+        listening = true;
+
+        if (forLive) {
+
+            $('#liveMic').textContent = '🔴 Stop';
+
+            setLiveStatus('Listening to you...');
+
+        } else {
+
+            $('#mic').classList.add('recording');
+        }
+    };
+
+    current.onresult = event => {
+
+        if (recognition !== current) return;
+
+        const question =
+
+            event.results[0][0].transcript;
+
+        stopRecognition();
+
+        if (!forLive || liveActive) {
+
+            send(question, forLive);
+        }
+    };
+
+    current.onend = () => {
+
+        if (recognition !== current) return;
+
+        listening = false;
+
+        $('#mic').classList.remove('recording');
+
+        $('#liveMic').textContent = '🎤 Talk';
+
+        if (liveActive && !busy && !liveSpeaking) {
+
+            setLiveStatus('Press Talk to continue.');
+        }
+    };
+
+    current.onerror = event => {
+
+        if (recognition !== current) return;
+
+        listening = false;
+
+        $('#mic').classList.remove('recording');
+
+        $('#liveMic').textContent = '🎤 Talk';
+
+        if (event.error !== 'aborted') {
+
+            if (forLive) {
+
+                setLiveStatus(
+
+                    'Microphone error: ' + event.error
+
+                );
+
+            } else {
+
+                addBot(
+
+                    'Microphone error: ' + event.error
+
+                );
+            }
+        }
+    };
+
+    try {
+
+        current.start();
+
+    } catch (error) {
+
+        stopRecognition();
+
+        if (forLive) {
+
+            setLiveStatus('Unable to start microphone.');
+        }
+    }
+}
+
+$('#mic').onclick = () => {
+
+    if (!liveActive) {
+
+        startRecognition(false);
+    }
+};
+
+
+/* =========================================
+   NOVA LIVE - CAMERA CONTROLS
+========================================= */
+
+const livePanel = $('#novaLive');
+
+const liveCamera = $('#liveCamera');
+
+const liveAvatar = $('#liveAvatar');
+
+const liveMic = $('#liveMic');
+
+const captureButton = $('#captureAvatar');
+
+$('#liveWave').innerHTML =
+
+    '<span></span>'.repeat(24);
+
+function setLiveStatus(text) {
+
+    $('#liveStatus').textContent = text;
+}
+
+function stopCamera() {
+
+    cameraVersion++;
+
+    if (liveStream) {
+
+        liveStream.getTracks().forEach(
+
+            track => track.stop()
+
+        );
+
+        liveStream = null;
+    }
+
+    liveCamera.srcObject = null;
+}
+
+async function startCamera() {
+
+    if (!liveActive) return;
+
+    stopCamera();
+
+    stopRecognition();
+
+    stopSpeech();
+
+    const version = cameraVersion;
+
+    liveCamera.hidden = false;
+
+    liveAvatar.hidden = true;
+
+    captureButton.disabled = true;
+
+    liveMic.disabled = true;
+
+    $('#liveLabel').textContent = 'CAMERA';
+
+    setLiveStatus('Requesting camera permission...');
+
+    try {
+
+        if (!navigator.mediaDevices ||
+
+            !navigator.mediaDevices.getUserMedia) {
+
+            throw new Error(
+
+                'Camera requires localhost or HTTPS.'
+
+            );
+        }
+
+        const stream =
+
+            await navigator.mediaDevices.getUserMedia({
+
+                video: {
+
+                    width: { ideal: 640 },
+
+                    height: { ideal: 480 },
+
+                    facingMode: 'user'
+
+                },
+
+                audio: false
+
+            });
+
+        if (
+
+            !liveActive ||
+
+            version !== cameraVersion
+
+        ) {
+
+            stream.getTracks().forEach(
+
+                track => track.stop()
+
+            );
+
+            return;
+        }
+
+        liveStream = stream;
+
+        liveCamera.srcObject = stream;
+
+        await liveCamera.play();
+
+        if (
+
+            !liveActive ||
+
+            version !== cameraVersion
+
+        ) return;
+
+        captureButton.disabled = false;
+
+        setLiveStatus(
+
+            'Look at the camera and press Create Avatar.'
+
+        );
+
+    } catch (error) {
+
+        if (
+
+            !liveActive ||
+
+            version !== cameraVersion
+
+        ) return;
+
+        stopCamera();
+
+        setLiveStatus(
+
+            'Camera unavailable: ' + error.message
+
+        );
+    }
+}
+
+
+/* =========================================
+   CARTOON AVATAR GENERATION
+========================================= */
+
+function createCartoonAvatar() {
+
+    if (!liveActive || !liveStream) return;
+
+    if (!liveCamera.videoWidth) {
+
+        setLiveStatus('Camera is not ready.');
+
+        return;
+    }
+
+    const context = liveAvatar.getContext(
+
+        '2d',
+
+        { willReadFrequently: true }
+
+    );
+
+    const width = liveAvatar.width;
+
+    const height = liveAvatar.height;
+
+    const videoWidth = liveCamera.videoWidth;
+
+    const videoHeight = liveCamera.videoHeight;
+
+    const scale = Math.max(
+
+        width / videoWidth,
+
+        height / videoHeight
+
+    );
+
+    const drawWidth = videoWidth * scale;
+
+    const drawHeight = videoHeight * scale;
+
+    // Mirror the image and apply color enhancement.
+
+    context.save();
+
+    context.translate(width, 0);
+
+    context.scale(-1, 1);
+
+    context.filter =
+
+        'saturate(1.5) contrast(1.15) blur(1px)';
+
+    context.drawImage(
+
+        liveCamera,
+
+        (width - drawWidth) / 2,
+
+        (height - drawHeight) / 2,
+
+        drawWidth,
+
+        drawHeight
+
+    );
+
+    context.restore();
+
+    // Read image pixels.
+
+    const image = context.getImageData(
+
+        0, 0, width, height
+
+    );
+
+    const pixels = image.data;
+
+    const original =
+
+        new Uint8ClampedArray(pixels);
+
+    const levels = 7;
+
+    const step = 255 / (levels - 1);
+
+    // Color quantization and edge detection.
+
+    for (let y = 0; y < height; y++) {
+
+        for (let x = 0; x < width; x++) {
+
+            const index =
+
+                (y * width + x) * 4;
+
+            let edge = 0;
+
+            if (
+
+                x < width - 1 &&
+
+                y < height - 1
+
+            ) {
+
+                const right = index + 4;
+
+                const below = index + width * 4;
+
+                for (let c = 0; c < 3; c++) {
+
+                    edge += Math.abs(
+
+                        original[index + c] -
+
+                        original[right + c]
+
+                    );
+
+                    edge += Math.abs(
+
+                        original[index + c] -
+
+                        original[below + c]
+
+                    );
+                }
+            }
+
+            for (let c = 0; c < 3; c++) {
+
+                const color = Math.round(
+
+                    original[index + c] / step
+
+                ) * step;
+
+                pixels[index + c] =
+
+                    edge > 240
+
+                        ? color * 0.25
+
+                        : color;
+            }
+        }
+    }
+
+    context.putImageData(image, 0, 0);
+    snapshot = context.getImageData(0, 0, width, height);
+    mouth = {x:width * .5, y:height * .66, width:width * .12};
+
+    liveCamera.hidden = true;
+
+    liveAvatar.hidden = false;
+
+    $('#liveLabel').textContent = 'YOUR AI AVATAR';
+
+    // Release the camera after creating the avatar.
+
+    stopCamera();
+
+    captureButton.disabled = true;
+
+    liveMic.disabled = !Recognition || busy;
+
+    if (Recognition) {
+
+        setLiveStatus(
+
+            'Avatar ready. Click the center of your lips, then press Talk.'
+
+        );
+
+    } else {
+
+        setLiveStatus(
+
+            'Voice input unavailable. Type your question.'
+
+        );
+    }
+}
+
+
+/* =========================================
+   OPEN AND CLOSE NOVA LIVE
+========================================= */
+
+async function openNovaLive() {
+
+    if (liveActive || busy) return;
+    unlockAudio();
+
+    stopRecognition();
+
+    stopSpeech();
+
+    liveVersion++;
+
+    liveActive = true;
+
+    livePanel.hidden = false;
+
+    $('#voiceBtn').disabled = true;
+
+    $('#mic').disabled = true;
+
+    $('#directTalkBtn').textContent =
+
+        '● Direct Talk';
+
+    await startCamera();
+}
+
+function closeNovaLive() {
+
+    liveVersion++;
+
+    liveActive = false;
+
+    stopCamera();
+
+    stopRecognition();
+
+    stopSpeech();
+
+    livePanel.hidden = true;
+    snapshot = null; mouth = null;
+
+    liveAvatar.getContext('2d').clearRect(
+
+        0,
+
+        0,
+
+        liveAvatar.width,
+
+        liveAvatar.height
+
+    );
+
+    liveMic.disabled = true;
+
+    captureButton.disabled = true;
+
+    $('#voiceBtn').disabled = false;
+
+    $('#directTalkBtn').textContent =
+
+        '🎥 Direct Talk';
+
+    setBusy(busy);
+
+    $('#input').focus();
+}
+
+function toggleNovaLive() {
+
+    if (liveActive) {
+
+        closeNovaLive();
+
+    } else {
+
+        openNovaLive();
+    }
+}
+
+$('#directTalkBtn').onclick = toggleNovaLive;
+
+$('#liveNav').onclick = toggleNovaLive;
+
+$('#liveChip').onclick = toggleNovaLive;
+
+$('#liveClose').onclick = closeNovaLive;
+
+$('#endLive').onclick = closeNovaLive;
+$('#playVoice').onclick = async () => {
+    const current = player;
+    if (!current) return;
+    try { unlockAudio(); if (audioContext) await audioContext.resume(); if (player === current) await current.play(); }
+    catch (error) { if (player === current) setLiveStatus('Unable to play audio.'); }
+};
+$('#stopVoice').onclick = () => { stopSpeech(); setBusy(busy); if (liveActive) setLiveStatus('Voice stopped. Press Talk.'); };
+
+captureButton.onclick = createCartoonAvatar;
+liveAvatar.addEventListener('click', event => {
+    if (!snapshot || liveSpeaking || !liveActive) return;
+    const rect = liveAvatar.getBoundingClientRect();
+    mouth = {x:(event.clientX-rect.left)*liveAvatar.width/rect.width, y:(event.clientY-rect.top)*liveAvatar.height/rect.height, width:liveAvatar.width*.12};
+    drawMouth(.4);
+    setTimeout(() => { if (!liveSpeaking) drawMouth(0); }, 500);
+    setLiveStatus('Mouth aligned. Press Talk.');
+});
+
+$('#retakeAvatar').onclick = () => {
+
+    if (liveActive && !busy) {
+
+        startCamera();
+    }
+};
+
+liveMic.onclick = () => {
+
+    if (
+
+        !liveActive ||
+
+        liveAvatar.hidden ||
+
+        busy ||
+
+        liveSpeaking
+
+    ) return;
+
+    startRecognition(true);
+};
+
+
+/* =========================================
+   SIDEBAR SHORTCUTS
+========================================= */
+
+function preparePrompt(text) {
+
+    if (busy) return;
+
+    clearImage();
+
+    $('#input').value = text;
+
+    $('#input').focus();
+}
+
+$('#assistantNav').onclick = () => {
+
+    $('#input').focus();
+};
+
+$('#researchNav').onclick = () => {
+
+    preparePrompt('Search the web for ');
+};
+
+$('#imageNav').onclick = () => {
+
+    preparePrompt('Generate an image of ');
+};
+
+$('#videoNav').onclick = () => {
+
+    preparePrompt('Generate a 4 second video of ');
+};
+
+
+/* =========================================
+   NEW CHAT
+========================================= */
+
+function newChat() {
+
+    if (busy) return;
+
+    if (liveActive) {
+
+        closeNovaLive();
+    }
+
+    stopRecognition();
+
+    stopSpeech();
+
+    clearImage();
+
+    location.reload();
+}
+
+$('#newChat').onclick = newChat;
+
+$('#clearBtn').onclick = newChat;
+
+
+/* =========================================
+   BACKEND STATUS
+========================================= */
+
+async function checkBackend() {
+
+    try {
+
+        const response = await fetch('/api/debug');
+
+        if (!response.ok) {
+
+            throw new Error('Backend unavailable');
+        }
+
+        const data = await response.json();
+
+        $('#systemStatus').textContent =
+
+            '● Backend connected';
+
+        $('#modelName').textContent =
+
+            data.model || 'Not configured';
+
+    } catch (error) {
+
+        $('#systemStatus').textContent =
+
+            '● Backend unavailable';
+
+        $('#modelName').textContent =
+
+            'Disconnected';
+    }
+}
+
+
+/* =========================================
+   INITIALIZE APPLICATION
+========================================= */
+
 refreshDocs();
 
-/* ---------- mic (speech to text) ---------- */
-const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-if (!SR) { $('#mic').style.display = 'none'; }
-else {
-  const rec = new SR(); rec.lang = 'en-IN'; rec.interimResults = false;
-  rec.onresult = e => send(e.results[0][0].transcript);
-  rec.onend = () => $('#mic').classList.remove('rec');
-  $('#mic').onclick = () => { speechSynthesis.cancel(); $('#mic').classList.add('rec'); rec.start(); };
-}
+checkBackend();
+
+$('#input').focus();
+
+// No automatic camera access.
+// No automatic microphone access.
+// No automatic voice greeting.
+// NOVA Live is entirely optional.
+
+window.addEventListener('pagehide', () => {
+
+    stopCamera();
+
+    stopRecognition();
+
+    stopSpeech();
+
+    clearImage();
+});
+
 </script>
+
 </body>
 </html>

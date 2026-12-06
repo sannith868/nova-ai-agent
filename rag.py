@@ -1,13 +1,17 @@
-"""Nova's RAG engine (Retrieval-Augmented Generation) in plain Python.
 
-Indexing:  PDF -> text per page -> chunks (with overlap) -> embeddings -> vector store
-Searching: question -> embedding -> cosine similarity with every chunk -> top-k passages
-
-It is written by hand (no ChromaDB) so every step is easy to understand and explain.
-For big data, replace VectorStore with ChromaDB / FAISS / pgvector: the rest of the app
-does not change, because it only calls add_document(), search(), list_documents() and
-delete_document().
 """
+NOVA AI 2.0 - Advanced Hybrid RAG Engine
+
+Features:
+- PDF text extraction
+- Overlapping text chunks
+- Semantic vector search
+- BM25 keyword search
+- Reciprocal Rank Fusion (RRF)
+- Persistent JSON vector storage
+- Thread-safe document management
+"""
+
 import io
 import json
 import math
@@ -16,178 +20,803 @@ import re
 import threading
 import time
 import uuid
+
 from pathlib import Path
+from collections import Counter
 
-CHUNK_WORDS = 200  # about 250-300 tokens per chunk
-OVERLAP_WORDS = 40  # words shared by neighbouring chunks, so an idea is not cut in half
-TOP_K = 4  # how many passages are sent to the LLM
-MAX_CHUNKS_PER_DOC = 800  # safety limit for very large PDFs
+from pypdf import PdfReader
+from rank_bm25 import BM25Okapi
 
 
-# ---------------------------------------------------------------- small maths helpers
-def normalize(vec):
-    """Scale a vector to length 1. After this, cosine similarity is just a dot product."""
-    length = math.sqrt(sum(x * x for x in vec))
-    return [x / length for x in vec] if length else list(vec)
+# ==========================================
+# CONFIGURATION
+# ==========================================
+
+CHUNK_WORDS = 200
+CHUNK_OVERLAP = 40
+
+TOP_K = 4
+MAX_CHUNKS_PER_DOC = 800
+
+RRF_K = 60
+
+SEMANTIC_WEIGHT = 0.65
+KEYWORD_WEIGHT = 0.35
+
+CANDIDATE_COUNT = 20
+
+
+# ==========================================
+# VECTOR OPERATIONS
+# ==========================================
+
+def normalize(vector):
+
+    magnitude = math.sqrt(
+        sum(value * value for value in vector)
+    )
+
+    if magnitude == 0:
+        return list(vector)
+
+    return [
+        value / magnitude
+        for value in vector
+    ]
 
 
 def dot(a, b):
-    return sum(x * y for x, y in zip(a, b))
+
+    return sum(
+        x * y for x, y in zip(a, b)
+    )
 
 
 def cosine_similarity(a, b):
-    """1.0 = same direction (same meaning), 0 = unrelated."""
-    na = math.sqrt(sum(x * x for x in a))
-    nb = math.sqrt(sum(y * y for y in b))
-    return dot(a, b) / (na * nb) if na and nb else 0.0
+
+    if len(a) != len(b):
+        raise ValueError(
+            "Embedding dimensions do not match."
+        )
+
+    return dot(
+        normalize(a),
+        normalize(b)
+    )
 
 
-# ---------------------------------------------------------------- PDF -> text -> chunks
+# ==========================================
+# KEYWORD TOKENIZATION
+# ==========================================
+
+def tokenize(text):
+
+    return re.findall(
+        r"\b\w+\b",
+        text.lower()
+    )
+
+
+# ==========================================
+# PDF TEXT EXTRACTION
+# ==========================================
+
 def extract_pages(pdf_bytes):
-    """Return ([(page_number, text), ...], total_pages). Pages without text are skipped."""
-    from pypdf import PdfReader
 
-    try:
-        reader = PdfReader(io.BytesIO(pdf_bytes))
-    except Exception:
-        raise ValueError("This file could not be read as a PDF.")
+    reader = PdfReader(
+        io.BytesIO(pdf_bytes)
+    )
+
     if reader.is_encrypted:
-        try:
-            ok = reader.decrypt("")
-        except Exception:
-            ok = 0
-        if not ok:
-            raise ValueError("This PDF is password protected.")
 
-    try:
-        total = len(reader.pages)
-    except Exception:
-        raise ValueError("This PDF could not be read (damaged page list).")
+        try:
+
+            result = reader.decrypt("")
+
+            if not result:
+                raise ValueError(
+                    "Password-protected PDF."
+                )
+
+        except Exception as error:
+
+            raise ValueError(
+                "Unable to open encrypted PDF."
+            ) from error
 
     pages = []
-    for number in range(1, total + 1):
-        try:  # one broken page must not stop the whole file
-            text = reader.pages[number - 1].extract_text() or ""
+
+    for page_number, page in enumerate(
+        reader.pages,
+        start=1
+    ):
+
+        try:
+
+            text = page.extract_text() or ""
+
         except Exception:
-            text = ""
-        text = re.sub(r"\s+", " ", text).strip()
+
+            continue
+
+        text = re.sub(
+            r"\s+",
+            " ",
+            text
+        ).strip()
+
         if text:
-            pages.append((number, text))
-    return pages, total
+
+            pages.append(
+                (page_number, text)
+            )
+
+    return pages
 
 
-def chunk_text(text, size=CHUNK_WORDS, overlap=OVERLAP_WORDS):
-    """Split text into pieces of `size` words; neighbours share `overlap` words."""
-    if overlap >= size:
-        raise ValueError("overlap must be smaller than size")
+# ==========================================
+# OVERLAPPING TEXT CHUNKING
+# ==========================================
+
+def chunk_text(
+    text,
+    size=CHUNK_WORDS,
+    overlap=CHUNK_OVERLAP
+):
+
+    if size <= 0:
+
+        raise ValueError(
+            "Chunk size must be positive."
+        )
+
+    if overlap < 0 or overlap >= size:
+
+        raise ValueError(
+            "Overlap must be smaller than chunk size."
+        )
+
     words = text.split()
-    step = size - overlap
+
+    if not words:
+        return []
+
     chunks = []
-    for start in range(0, len(words), step):
-        chunks.append(" ".join(words[start:start + size]))
-        if start + size >= len(words):
+
+    step = size - overlap
+
+    for start in range(
+        0,
+        len(words),
+        step
+    ):
+
+        end = start + size
+
+        chunk = " ".join(
+            words[start:end]
+        )
+
+        if chunk:
+
+            chunks.append(chunk)
+
+        if end >= len(words):
+
             break
+
     return chunks
 
 
-# ---------------------------------------------------------------- vector store
+# ==========================================
+# RECIPROCAL RANK FUSION
+# ==========================================
+
+def reciprocal_rank_fusion(
+    semantic_ranking,
+    keyword_ranking
+):
+
+    scores = {}
+
+    for rank, index in enumerate(
+        semantic_ranking,
+        start=1
+    ):
+
+        scores[index] = (
+            scores.get(index, 0.0)
+            +
+            SEMANTIC_WEIGHT / (RRF_K + rank)
+        )
+
+    for rank, index in enumerate(
+        keyword_ranking,
+        start=1
+    ):
+
+        scores[index] = (
+            scores.get(index, 0.0)
+            +
+            KEYWORD_WEIGHT / (RRF_K + rank)
+        )
+
+    return scores
+
+
+# ==========================================
+# HYBRID VECTOR STORE
+# ==========================================
+
 class VectorStore:
-    """Keeps chunks + their vectors in memory and saves them to a JSON file."""
 
     def __init__(self, path, embed_fn):
+
         self.path = Path(path)
-        self.embed_fn = embed_fn  # function: list[str] -> list[list[float]]
-        self.lock = threading.Lock()
-        self.docs = {}  # doc_id -> info
-        self.chunks = []  # {doc_id, doc_name, page, text, vec}
+
+        self.embed_fn = embed_fn
+
+        self.lock = threading.RLock()
+
+        self.docs = {}
+
+        self.chunks = []
+
+        self.bm25 = None
+
+        self.tokenized_corpus = []
+
         self._load()
 
-    # ---- saving / loading
+        self._rebuild_keyword_index()
+
+
+    # ======================================
+    # LOAD PERSISTENT STORAGE
+    # ======================================
+
     def _load(self):
+
         if not self.path.exists():
             return
+
         try:
-            data = json.loads(self.path.read_text(encoding="utf-8"))
-            self.docs = data.get("docs", {})
-            self.chunks = data.get("chunks", [])
-        except Exception as e:  # a damaged file should not stop the app
-            print(f"[rag] could not read {self.path}: {e}. Starting with an empty store.")
-            self.docs, self.chunks = {}, []
 
-    def _save(self):
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = self.path.with_suffix(".tmp")
-        tmp.write_text(json.dumps({"docs": self.docs, "chunks": self.chunks}), encoding="utf-8")
-        os.replace(tmp, self.path)
-
-    # ---- documents
-    def add_document(self, name, pdf_bytes):
-        pages, total_pages = extract_pages(pdf_bytes)
-        if not pages:
-            raise ValueError("No readable text found. Scanned (image-only) PDFs are not supported.")
-
-        pieces = [(number, chunk) for number, text in pages for chunk in chunk_text(text)]
-        if len(pieces) > MAX_CHUNKS_PER_DOC:
-            raise ValueError(
-                f"This PDF is too large for this demo (limit {MAX_CHUNKS_PER_DOC} passages). Try a shorter PDF."
+            data = json.loads(
+                self.path.read_text(
+                    encoding="utf-8"
+                )
             )
 
-        vectors = self.embed_fn([chunk for _, chunk in pieces])  # slow network step, done outside the lock
-        if len(vectors) != len(pieces):
-            raise RuntimeError("The embedding service returned the wrong number of vectors.")
+            self.docs = data.get(
+                "docs", {}
+            )
+
+            self.chunks = data.get(
+                "chunks", []
+            )
+
+        except Exception as error:
+
+            raise ValueError(
+                "Unable to read vector store: "
+                + str(error)
+            ) from error
+
+
+    # ======================================
+    # SAVE PERSISTENT STORAGE
+    # ======================================
+
+    def _save(self):
+
+        self.path.parent.mkdir(
+            parents=True,
+            exist_ok=True
+        )
+
+        temporary = self.path.with_suffix(
+            ".tmp"
+        )
+
+        data = {
+
+            "docs": self.docs,
+
+            "chunks": self.chunks
+
+        }
+
+        temporary.write_text(
+
+            json.dumps(
+                data,
+                ensure_ascii=False
+            ),
+
+            encoding="utf-8"
+        )
+
+        os.replace(
+            temporary,
+            self.path
+        )
+
+
+    # ======================================
+    # BUILD BM25 KEYWORD INDEX
+    # ======================================
+
+    def _rebuild_keyword_index(self):
+
+        self.tokenized_corpus = [
+
+            tokenize(chunk["text"])
+
+            for chunk in self.chunks
+
+        ]
+
+        if (
+            self.tokenized_corpus
+            and any(self.tokenized_corpus)
+        ):
+
+            self.bm25 = BM25Okapi(
+                self.tokenized_corpus
+            )
+
+        else:
+
+            self.bm25 = None
+
+
+    # ======================================
+    # ADD PDF DOCUMENT
+    # ======================================
+
+    def add_document(self, name, pdf_bytes):
+
+        pages = extract_pages(pdf_bytes)
+
+        if not pages:
+
+            raise ValueError(
+                "No readable text found in PDF. "
+                "Scanned PDFs may require OCR."
+            )
+
+        records = []
+
+        for page_number, text in pages:
+
+            for chunk in chunk_text(text):
+
+                records.append({
+
+                    "page": page_number,
+
+                    "text": chunk
+
+                })
+
+                if len(records) >= MAX_CHUNKS_PER_DOC:
+
+                    break
+
+            if len(records) >= MAX_CHUNKS_PER_DOC:
+
+                break
+
+        if not records:
+
+            raise ValueError(
+                "Unable to create document chunks."
+            )
+
+        texts = [
+
+            record["text"]
+
+            for record in records
+
+        ]
+
+        # Generate embeddings outside the lock.
+
+        vectors = self.embed_fn(texts)
+
+        if len(vectors) != len(records):
+
+            raise ValueError(
+                "Embedding count does not match "
+                "document chunk count."
+            )
 
         doc_id = uuid.uuid4().hex[:8]
+
         info = {
+
             "id": doc_id,
+
             "name": name,
-            "pages": total_pages,
-            "chunks": len(pieces),
-            "added": int(time.time()),
+
+            "pages": len(pages),
+
+            "chunks": len(records),
+
+            "added": int(time.time())
+
         }
+
+        new_chunks = []
+
+        for record, vector in zip(
+            records,
+            vectors
+        ):
+
+            normalized = normalize(vector)
+
+            new_chunks.append({
+
+                "doc_id": doc_id,
+
+                "doc_name": name,
+
+                "page": record["page"],
+
+                "text": record["text"],
+
+                "vec": [
+
+                    round(value, 6)
+
+                    for value in normalized
+
+                ]
+
+            })
+
         with self.lock:
-            for old in [d["id"] for d in self.docs.values() if d["name"] == name]:
-                self._remove(old)  # uploading the same file again replaces it
-            self.docs[doc_id] = info
-            for (page, chunk), vec in zip(pieces, vectors):
-                self.chunks.append(
-                    {
-                        "doc_id": doc_id,
-                        "doc_name": name,
-                        "page": page,
-                        "text": chunk,
-                        "vec": [round(x, 6) for x in normalize(vec)],
-                    }
-                )
-            self._save()
+
+            old_docs = self.docs.copy()
+
+            old_chunks = self.chunks.copy()
+
+            try:
+
+                existing_ids = [
+
+                    existing_id
+
+                    for existing_id, document
+                    in self.docs.items()
+
+                    if document["name"] == name
+
+                ]
+
+                for existing_id in existing_ids:
+
+                    self._remove(existing_id)
+
+                self.docs[doc_id] = info
+
+                self.chunks.extend(new_chunks)
+
+                self._rebuild_keyword_index()
+
+                self._save()
+
+            except Exception:
+
+                self.docs = old_docs
+
+                self.chunks = old_chunks
+
+                self._rebuild_keyword_index()
+
+                raise
+
         return dict(info)
 
+
+    # ======================================
+    # REMOVE DOCUMENT
+    # ======================================
+
     def _remove(self, doc_id):
-        self.docs.pop(doc_id, None)
-        self.chunks = [c for c in self.chunks if c["doc_id"] != doc_id]
+
+        self.docs.pop(
+            doc_id,
+            None
+        )
+
+        self.chunks = [
+
+            chunk
+
+            for chunk in self.chunks
+
+            if chunk["doc_id"] != doc_id
+
+        ]
+
 
     def delete_document(self, doc_id):
+
         with self.lock:
-            existed = doc_id in self.docs
-            self._remove(doc_id)
-            self._save()
-        return existed
+
+            if doc_id not in self.docs:
+
+                return False
+
+            old_docs = self.docs.copy()
+
+            old_chunks = self.chunks.copy()
+
+            try:
+
+                self._remove(doc_id)
+
+                self._rebuild_keyword_index()
+
+                self._save()
+
+            except Exception:
+
+                self.docs = old_docs
+
+                self.chunks = old_chunks
+
+                self._rebuild_keyword_index()
+
+                raise
+
+            return True
+
+
+    # ======================================
+    # LIST DOCUMENTS
+    # ======================================
 
     def list_documents(self):
-        with self.lock:
-            return sorted((dict(d) for d in self.docs.values()), key=lambda d: d["added"])
 
-    # ---- searching
-    def search(self, query, k=TOP_K):
         with self.lock:
-            chunks = list(self.chunks)
-        if not chunks:
+
+            return sorted(
+
+                [
+
+                    dict(document)
+
+                    for document
+                    in self.docs.values()
+
+                ],
+
+                key=lambda document:
+                    document.get("added", 0),
+
+                reverse=True
+
+            )
+
+
+    # ======================================
+    # ADVANCED HYBRID SEARCH
+    # ======================================
+
+    def search(self, query, k=TOP_K):
+
+        query = query.strip()
+
+        if not query or k <= 0:
+
             return []
-        q = normalize(self.embed_fn([query])[0])
-        usable = [c for c in chunks if len(c["vec"]) == len(q)]
-        if not usable:
-            raise ValueError("The embedding model was changed. Please delete and upload the PDFs again.")
-        scored = sorted(((dot(q, c["vec"]), c) for c in usable), key=lambda t: t[0], reverse=True)
-        return [
-            {"doc_name": c["doc_name"], "page": c["page"], "text": c["text"], "score": score}
-            for score, c in scored[:k]
-        ]
+
+        with self.lock:
+
+            chunks = list(self.chunks)
+
+            bm25 = self.bm25
+
+            corpus = self.tokenized_corpus
+
+        if not chunks:
+
+            return []
+
+        # ----------------------------------
+        # STEP 1: GENERATE QUERY EMBEDDING
+        # ----------------------------------
+
+        vectors = self.embed_fn([query])
+
+        if not vectors:
+
+            raise ValueError(
+                "Unable to embed query."
+            )
+
+        query_vector = normalize(
+            vectors[0]
+        )
+
+        # ----------------------------------
+        # STEP 2: SEMANTIC SEARCH
+        # ----------------------------------
+
+        semantic_scores = {}
+
+        for index, chunk in enumerate(chunks):
+
+            vector = chunk["vec"]
+
+            if len(vector) != len(query_vector):
+
+                continue
+
+            semantic_scores[index] = dot(
+
+                query_vector,
+
+                vector
+
+            )
+
+        if not semantic_scores:
+
+            raise ValueError(
+
+                "Embedding dimensions changed. "
+                "Please re-upload your PDFs."
+
+            )
+
+        candidate_limit = max(
+            CANDIDATE_COUNT,
+            k
+        )
+
+        semantic_ranking = sorted(
+
+            semantic_scores,
+
+            key=semantic_scores.get,
+
+            reverse=True
+
+        )[:candidate_limit]
+
+        # ----------------------------------
+        # STEP 3: BM25 KEYWORD SEARCH
+        # ----------------------------------
+
+        keyword_scores = {}
+
+        keyword_ranking = []
+
+        query_tokens = tokenize(query)
+
+        if bm25 is not None and query_tokens:
+
+            raw_scores = bm25.get_scores(
+                query_tokens
+            )
+
+            query_terms = set(query_tokens)
+
+            for index, score in enumerate(
+                raw_scores
+            ):
+
+                if index not in semantic_scores:
+
+                    continue
+
+                # Only include chunks that
+                # actually contain query terms.
+
+                if not query_terms.intersection(
+                    corpus[index]
+                ):
+
+                    continue
+
+                keyword_scores[index] = float(
+                    score
+                )
+
+            keyword_ranking = sorted(
+
+                keyword_scores,
+
+                key=keyword_scores.get,
+
+                reverse=True
+
+            )[:candidate_limit]
+
+        # ----------------------------------
+        # STEP 4: RECIPROCAL RANK FUSION
+        # ----------------------------------
+
+        hybrid_scores = reciprocal_rank_fusion(
+
+            semantic_ranking,
+
+            keyword_ranking
+
+        )
+
+        # ----------------------------------
+        # STEP 5: RANK FINAL RESULTS
+        # ----------------------------------
+
+        ranked_indices = sorted(
+
+            hybrid_scores,
+
+            key=lambda index: (
+
+                hybrid_scores[index],
+
+                semantic_scores.get(index, 0)
+
+            ),
+
+            reverse=True
+
+        )
+
+        # ----------------------------------
+        # STEP 6: RETURN TOP-K CHUNKS
+        # ----------------------------------
+
+        results = []
+
+        for index in ranked_indices[:k]:
+
+            chunk = chunks[index]
+
+            results.append({
+
+                "doc_name": chunk.get(
+                    "doc_name",
+                    chunk.get("name", "Document")
+                ),
+
+                "page": chunk["page"],
+
+                "text": chunk["text"],
+
+                # Preserve the existing backend
+                # score field as cosine similarity.
+
+                "score": round(
+                    semantic_scores[index],
+                    6
+                ),
+
+                "semantic_score": round(
+                    semantic_scores[index],
+                    6
+                ),
+
+                "keyword_score": round(
+                    keyword_scores.get(index, 0),
+                    6
+                ),
+
+                "hybrid_score": round(
+                    hybrid_scores[index],
+                    6
+                ),
+
+                "retrieval_method": "hybrid_rrf"
+
+            })
+
+        return results

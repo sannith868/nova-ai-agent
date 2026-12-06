@@ -18,3 +18,8 @@ __pycache__/
 
 # Archives
 *.zip
+
+voice/
+voice_env/
+media/
+.env
